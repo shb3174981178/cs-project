@@ -14,9 +14,9 @@ class EvaluationResult(db.Model):
     # 各项评分
     price_score = db.Column(db.Float)  # 价格评分
     area_score = db.Column(db.Float)   # 面积评分
-    location_score = db.Column(db.Float)  # 位置评分
+    floor_score = db.Column(db.Float)  # 楼层评分
     transportation_score = db.Column(db.Float)  # 交通评分
-    facility_score = db.Column(db.Float)  # 设施评分
+    house_type_score = db.Column(db.Float)  # 房屋种类评分
     
     # 综合评分
     overall_score = db.Column(db.Float, nullable=False)  # 综合评分
@@ -47,9 +47,9 @@ class EvaluationResult(db.Model):
             'algorithm': self.algorithm,
             'price_score': self.price_score,
             'area_score': self.area_score,
-            'location_score': self.location_score,
+            'floor_score': self.floor_score,
             'transportation_score': self.transportation_score,
-            'facility_score': self.facility_score,
+            'house_type_score': self.house_type_score,
             'overall_score': self.overall_score,
             'rank': self.rank,
             'is_pareto_optimal': self.is_pareto_optimal,
@@ -73,9 +73,9 @@ class EvaluationResult(db.Model):
         """更新评分"""
         self.price_score = scores_dict.get('price_score')
         self.area_score = scores_dict.get('area_score')
-        self.location_score = scores_dict.get('location_score')
+        self.floor_score = scores_dict.get('floor_score')
         self.transportation_score = scores_dict.get('transportation_score')
-        self.facility_score = scores_dict.get('facility_score')
+        self.house_type_score = scores_dict.get('house_type_score')
         self.overall_score = scores_dict.get('overall_score', 0)
     
     def mark_as_pareto_optimal(self, rank=None):

@@ -17,17 +17,17 @@ class ParetoAnalysis:
             objectives: 目标函数名称列表
         """
         self.objectives = objectives or [
-            'price_score', 'area_score', 'location_score', 
-            'transportation_score', 'facility_score'
+            'price_score', 'area_score', 'floor_score', 
+            'transportation_score', 'house_type_score'
         ]
         
         # 定义目标类型：minimize(最小化) 或 maximize(最大化)
         self.objective_types = {
             'price_score': 'minimize',      # 价格越低越好
             'area_score': 'maximize',       # 面积越大越好
-            'location_score': 'maximize',   # 位置评分越高越好
+            'floor_score': 'maximize',      # 楼层评分越高越好
             'transportation_score': 'maximize', # 交通评分越高越好
-            'facility_score': 'maximize'    # 设施评分越高越好
+            'house_type_score': 'maximize'  # 房屋种类评分越高越好
         }
     
     def is_dominated(self, solution1: np.ndarray, solution2: np.ndarray) -> bool:

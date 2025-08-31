@@ -1,39 +1,45 @@
 import React from 'react';
-import { Card, Typography, Row, Col, Divider, List, Tag } from 'antd';
+import { Row, Col, Tag } from 'antd';
+import List from 'antd/es/list';
+import Card from 'antd/es/card';
+import Typography from 'antd/es/typography';
+import { useTranslation } from 'react-i18next';
 import { InfoCircleOutlined, CodeOutlined, BookOutlined, TeamOutlined } from '@ant-design/icons';
 
 const { Title, Paragraph } = Typography;
 
 const AboutPage: React.FC = () => {
+  const { t } = useTranslation();
+  
   const features = [
     {
-      title: '多准则决策算法',
-      description: '集成TOPSIS、AHP、ELECTRE等主流多准则决策算法，为用户提供科学的房源评估',
+      title: t('aboutPage.multiCriteriaDecision'),
+      description: t('aboutPage.multiCriteriaDecisionDesc'),
       icon: '🎯'
     },
     {
-      title: 'Pareto前沿分析',
-      description: '运用多目标优化理论，提取非支配解，确保推荐的多样性和代表性',
+      title: t('aboutPage.paretoFrontierAnalysis'),
+      description: t('aboutPage.paretoFrontierAnalysisDesc'),
       icon: '📊'
     },
     {
-      title: '智能权重分配',
-      description: '支持用户自定义偏好权重，动态调整推荐策略，实现个性化推荐',
+      title: t('aboutPage.intelligentWeightAllocation'),
+      description: t('aboutPage.intelligentWeightAllocationDesc'),
       icon: '⚖️'
     },
     {
-      title: '可视化展示',
-      description: '提供丰富的图表展示，包括雷达图、平行坐标图等，直观呈现房源特征',
+      title: t('aboutPage.visualizationDisplay'),
+      description: t('aboutPage.visualizationDisplayDesc'),
       icon: '📈'
     },
     {
-      title: '实时数据更新',
-      description: '定期爬取最新房源信息，确保数据的时效性和准确性',
+      title: t('aboutPage.realTimeDataUpdate'),
+      description: t('aboutPage.realTimeDataUpdateDesc'),
       icon: '🔄'
     },
     {
-      title: '多平台数据源',
-      description: '整合链家、安居客等主流租房平台数据，提供全面的房源选择',
+      title: t('aboutPage.multiPlatformDataSource'),
+      description: t('aboutPage.multiPlatformDataSourceDesc'),
       icon: '🏠'
     }
   ];
@@ -41,79 +47,79 @@ const AboutPage: React.FC = () => {
   const algorithms = [
     {
       name: 'TOPSIS',
-      fullName: 'Technique for Order Preference by Similarity to an Ideal Solution',
-      description: '逼近理想解排序法，通过计算到理想解和负理想解的距离来评估方案',
-      advantages: ['计算简单', '结果直观', '应用广泛'],
-      type: '排序法'
+      fullName: t('aboutPage.topsisFullName'),
+      description: t('aboutPage.topsisDescription'),
+      advantages: t('aboutPage.topsisAdvantages', { returnObjects: true }) as string[],
+      type: t('aboutPage.topsisType')
     },
     {
       name: 'AHP',
-      fullName: 'Analytic Hierarchy Process',
-      description: '层次分析法，通过构建判断矩阵确定准则权重，进行方案排序',
-      advantages: ['权重确定科学', '一致性检验', '层次结构清晰'],
-      type: '权重法'
+      fullName: t('aboutPage.ahpFullName'),
+      description: t('aboutPage.ahpDescription'),
+      advantages: t('aboutPage.ahpAdvantages', { returnObjects: true }) as string[],
+      type: t('aboutPage.ahpType')
     },
     {
       name: 'ELECTRE',
-      fullName: 'Elimination and Choice Translating Reality',
-      description: '消除和选择转换算法，通过一致性检验和优势关系分析进行决策',
-      advantages: ['处理不确定性', '支持模糊决策', '结果稳定'],
-      type: '优势关系法'
+      fullName: t('aboutPage.electreFullName'),
+      description: t('aboutPage.electreDescription'),
+      advantages: t('aboutPage.electreAdvantages', { returnObjects: true }) as string[],
+      type: t('aboutPage.electreType')
     },
     {
       name: 'Pareto',
-      fullName: 'Pareto Frontier Analysis',
-      description: '帕累托前沿分析，在多目标优化中寻找非支配解集',
-      advantages: ['多目标优化', '非支配解', '多样性保证'],
-      type: '多目标优化'
+      fullName: t('aboutPage.paretoFullName'),
+      description: t('aboutPage.paretoDescription'),
+      advantages: t('aboutPage.paretoAdvantages', { returnObjects: true }) as string[],
+      type: t('aboutPage.paretoType')
     }
   ];
 
   const techStack = [
-    { category: '后端技术', items: ['Python 3.8+', 'Flask', 'SQLAlchemy', 'NumPy', 'SciPy'] },
-    { category: '前端技术', items: ['React 18', 'TypeScript', 'Ant Design', 'Axios'] },
-    { category: '数据库', items: ['MySQL', 'MongoDB', 'SQLite'] },
-    { category: '算法库', items: ['scikit-learn', 'pandas', 'matplotlib'] },
-    { category: '可视化', items: ['Plotly.js', 'D3.js', 'ECharts'] },
-    { category: '爬虫技术', items: ['BeautifulSoup', 'Selenium', 'Requests'] }
+    { category: t('aboutPage.backendTech'), items: ['Python 3.8+', 'Flask', 'SQLAlchemy', 'NumPy', 'SciPy'] },
+    { category: t('aboutPage.frontendTech'), items: ['React 18', 'TypeScript', 'Ant Design', 'Axios'] },
+    { category: t('aboutPage.database'), items: ['MySQL', 'MongoDB', 'SQLite'] },
+    { category: t('aboutPage.algorithmLibraries'), items: ['scikit-learn', 'pandas', 'matplotlib'] },
+    { category: t('aboutPage.visualization'), items: ['Plotly.js', 'D3.js', 'ECharts'] },
+    { category: t('aboutPage.crawlerTech'), items: ['BeautifulSoup', 'Selenium', 'Requests'] }
   ];
 
   const developmentPlan = [
     {
-      phase: '第1-2周',
-      tasks: ['课题调研与需求分析', '撰写开题报告', '定义系统功能和框架']
+      phase: t('aboutPage.week1to2'),
+      tasks: t('aboutPage.week1to2Tasks', { returnObjects: true }) as string[]
     },
     {
-      phase: '第3-4周',
-      tasks: ['数据源分析', '设计爬虫', '开始抓取房源数据']
+      phase: t('aboutPage.week3to4'),
+      tasks: t('aboutPage.week3to4Tasks', { returnObjects: true }) as string[]
     },
     {
-      phase: '第5-6周',
-      tasks: ['数据清洗与标准化', '特征工程', '通勤距离计算']
+      phase: t('aboutPage.week5to6'),
+      tasks: t('aboutPage.week5to6Tasks', { returnObjects: true }) as string[]
     },
     {
-      phase: '第7-8周',
-      tasks: ['实现多准则决策模块', 'TOPSIS、AHP算法', '房源评分系统']
+      phase: t('aboutPage.week7to8'),
+      tasks: t('aboutPage.week7to8Tasks', { returnObjects: true }) as string[]
     },
     {
-      phase: '第9周',
-      tasks: ['Pareto前沿解提取', '筛选代表性房源', '算法优化']
+      phase: t('aboutPage.week9'),
+      tasks: t('aboutPage.week9Tasks', { returnObjects: true }) as string[]
     },
     {
-      phase: '第10周',
-      tasks: ['设计可视化界面', '推荐结果展示', '偏好设置界面']
+      phase: t('aboutPage.week10'),
+      tasks: t('aboutPage.week10Tasks', { returnObjects: true }) as string[]
     },
     {
-      phase: '第11周',
-      tasks: ['完善用户交互', '偏好动态调整', '实时推荐更新']
+      phase: t('aboutPage.week11'),
+      tasks: t('aboutPage.week11Tasks', { returnObjects: true }) as string[]
     },
     {
-      phase: '第12周',
-      tasks: ['系统整合联调', '功能测试', '准备展示demo']
+      phase: t('aboutPage.week12'),
+      tasks: t('aboutPage.week12Tasks', { returnObjects: true }) as string[]
     },
     {
-      phase: '第13-14周',
-      tasks: ['撰写毕业论文', '准备答辩PPT', '答辩准备']
+      phase: t('aboutPage.week13to14'),
+      tasks: t('aboutPage.week13to14Tasks', { returnObjects: true }) as string[]
     }
   ];
 
@@ -121,15 +127,14 @@ const AboutPage: React.FC = () => {
     <div>
       <Title level={2}>
         <InfoCircleOutlined style={{ marginRight: '8px', color: '#1890ff' }} />
-        关于系统
+        {t('aboutPage.title')}
       </Title>
       <Paragraph>
-        智能租房推荐系统是一个基于多准则决策（MCDM）算法的智能推荐平台，
-        旨在帮助用户在多个冲突目标之间进行权衡和决策，找到最适合的租房选择。
+        {t('aboutPage.description')}
       </Paragraph>
 
       {/* 系统特色 */}
-      <Card title="系统特色" style={{ marginBottom: '24px' }}>
+      <Card title={t('aboutPage.systemFeatures')} style={{ marginBottom: '24px' }}>
         <Row gutter={[16, 16]}>
           {features.map((feature, index) => (
             <Col span={8} key={index}>
@@ -148,7 +153,7 @@ const AboutPage: React.FC = () => {
       </Card>
 
       {/* 核心算法 */}
-      <Card title="核心算法" style={{ marginBottom: '24px' }}>
+      <Card title={t('aboutPage.coreAlgorithms')} style={{ marginBottom: '24px' }}>
         <Row gutter={[16, 16]}>
           {algorithms.map((algorithm, index) => (
             <Col span={12} key={index}>
@@ -168,7 +173,7 @@ const AboutPage: React.FC = () => {
                   <Tag color="#1890ff">{algorithm.type}</Tag>
                 </div>
                 <div>
-                  <strong>优势：</strong>
+                  <strong>{t('aboutPage.advantages')}</strong>
                   {algorithm.advantages.map((adv, idx) => (
                     <Tag key={idx} color="#52c41a" style={{ marginBottom: '4px' }}>
                       {adv}
@@ -182,7 +187,7 @@ const AboutPage: React.FC = () => {
       </Card>
 
       {/* 技术架构 */}
-      <Card title="技术架构" style={{ marginBottom: '24px' }}>
+      <Card title={t('aboutPage.techArchitecture')} style={{ marginBottom: '24px' }}>
         <Row gutter={[16, 16]}>
           {techStack.map((tech, index) => (
             <Col span={8} key={index}>
@@ -203,7 +208,7 @@ const AboutPage: React.FC = () => {
       </Card>
 
       {/* 开发计划 */}
-      <Card title="开发计划" style={{ marginBottom: '24px' }}>
+      <Card title={t('aboutPage.developmentPlan')} style={{ marginBottom: '24px' }}>
         <List
           itemLayout="horizontal"
           dataSource={developmentPlan}
@@ -232,7 +237,7 @@ const AboutPage: React.FC = () => {
       </Card>
 
       {/* 系统架构图 */}
-      <Card title="系统架构" style={{ marginBottom: '24px' }}>
+      <Card title={t('aboutPage.systemArchitecture')} style={{ marginBottom: '24px' }}>
         <div style={{ textAlign: 'center', padding: '20px' }}>
           <div style={{ 
             border: '2px solid #1890ff', 
@@ -241,26 +246,26 @@ const AboutPage: React.FC = () => {
             marginBottom: '20px',
             backgroundColor: '#f0f8ff'
           }}>
-            <Title level={4} style={{ color: '#1890ff' }}>用户界面层（UI）</Title>
+            <Title level={4} style={{ color: '#1890ff' }}>{t('aboutPage.uiLayer')}</Title>
             <Row gutter={[16, 16]}>
               <Col span={6}>
                 <div style={{ padding: '10px', backgroundColor: '#e6f7ff', borderRadius: '4px' }}>
-                  用户偏好输入
+                  {t('aboutPage.userPreferenceInput')}
                 </div>
               </Col>
               <Col span={6}>
                 <div style={{ padding: '10px', backgroundColor: '#e6f7ff', borderRadius: '4px' }}>
-                  推荐房源展示
+                  {t('aboutPage.recommendedHouseDisplay')}
                 </div>
               </Col>
               <Col span={6}>
                 <div style={{ padding: '10px', backgroundColor: '#e6f7ff', borderRadius: '4px' }}>
-                  多准则比较可视化
+                  {t('aboutPage.multiCriteriaComparison')}
                 </div>
               </Col>
               <Col span={6}>
                 <div style={{ padding: '10px', backgroundColor: '#e6f7ff', borderRadius: '4px' }}>
-                  地图展示
+                  {t('aboutPage.mapDisplay')}
                 </div>
               </Col>
             </Row>
@@ -275,26 +280,26 @@ const AboutPage: React.FC = () => {
             marginBottom: '20px',
             backgroundColor: '#f6ffed'
           }}>
-            <Title level={4} style={{ color: '#52c41a' }}>应用服务层（逻辑层）</Title>
+            <Title level={4} style={{ color: '#52c41a' }}>{t('aboutPage.applicationServiceLayer')}</Title>
             <Row gutter={[16, 16]}>
               <Col span={6}>
                 <div style={{ padding: '10px', backgroundColor: '#f6ffed', borderRadius: '4px' }}>
-                  多准则决策模块
+                  {t('aboutPage.multiCriteriaDecisionModule')}
                 </div>
               </Col>
               <Col span={6}>
                 <div style={{ padding: '10px', backgroundColor: '#f6ffed', borderRadius: '4px' }}>
-                  Pareto前沿提取
+                  {t('aboutPage.paretoFrontierExtraction')}
                 </div>
               </Col>
               <Col span={6}>
                 <div style={{ padding: '10px', backgroundColor: '#f6ffed', borderRadius: '4px' }}>
-                  可视化控制
+                  {t('aboutPage.visualizationControl')}
                 </div>
               </Col>
               <Col span={6}>
                 <div style={{ padding: '10px', backgroundColor: '#f6ffed', borderRadius: '4px' }}>
-                  数据服务接口
+                  {t('aboutPage.dataServiceInterface')}
                 </div>
               </Col>
             </Row>
@@ -303,27 +308,27 @@ const AboutPage: React.FC = () => {
           <div style={{ fontSize: '24px', color: '#52c41a', margin: '10px 0' }}>↓</div>
 
           <div style={{ 
-            border: '2px solid '#faad14', 
+            border: '2px solid #faad14', 
             borderRadius: '8px', 
             padding: '20px',
             marginBottom: '20px',
             backgroundColor: '#fffbe6'
           }}>
-            <Title level={4} style={{ color: '#faad14' }}>数据处理层（数据库）</Title>
+            <Title level={4} style={{ color: '#faad14' }}>{t('aboutPage.dataProcessingLayer')}</Title>
             <Row gutter={[16, 16]}>
               <Col span={8}>
                 <div style={{ padding: '10px', backgroundColor: '#fffbe6', borderRadius: '4px' }}>
-                  数据清洗与标准化
+                  {t('aboutPage.dataCleaningStandardization')}
                 </div>
               </Col>
               <Col span={8}>
                 <div style={{ padding: '10px', backgroundColor: '#fffbe6', borderRadius: '4px' }}>
-                  特征提取
+                  {t('aboutPage.featureExtraction')}
                 </div>
               </Col>
               <Col span={8}>
                 <div style={{ padding: '10px', backgroundColor: '#fffbe6', borderRadius: '4px' }}>
-                  存储模块
+                  {t('aboutPage.storageModule')}
                 </div>
               </Col>
             </Row>
@@ -332,21 +337,21 @@ const AboutPage: React.FC = () => {
           <div style={{ fontSize: '24px', color: '#faad14', margin: '10px 0' }}>↓</div>
 
           <div style={{ 
-            border: '2px solid '#722ed1', 
+            border: '2px solid #722ed1', 
             borderRadius: '8px', 
             padding: '20px',
             backgroundColor: '#f9f0ff'
           }}>
-            <Title level={4} style={{ color: '#722ed1' }}>数据采集层（爬虫）</Title>
+            <Title level={4} style={{ color: '#722ed1' }}>{t('aboutPage.dataCollectionLayer')}</Title>
             <Row gutter={[16, 16]}>
-              <Col span={12}>
+              <Col span={'12'}>
                 <div style={{ padding: '10px', backgroundColor: '#f9f0ff', borderRadius: '4px' }}>
-                  链家爬虫模块
+                  {t('aboutPage.lianjiaCrawlerModule')}
                 </div>
               </Col>
               <Col span={12}>
                 <div style={{ padding: '10px', backgroundColor: '#f9f0ff', borderRadius: '4px' }}>
-                  安居客爬虫模块
+                  {t('aboutPage.anjukeCrawlerModule')}
                 </div>
               </Col>
             </Row>
@@ -355,27 +360,26 @@ const AboutPage: React.FC = () => {
       </Card>
 
       {/* 联系方式 */}
-      <Card title="联系方式">
+      <Card title={t('aboutPage.contactInfo')}>
         <Row gutter={[16, 16]}>
           <Col span={12}>
             <div style={{ textAlign: 'center' }}>
               <TeamOutlined style={{ fontSize: '48px', color: '#1890ff', marginBottom: '16px' }} />
-              <Title level={4}>开发团队</Title>
+              <Title level={4}>{t('aboutPage.developmentTeam')}</Title>
               <Paragraph>
-                本系统由计算机科学与技术专业学生开发，
-                指导教师提供技术支持和学术指导。
+                {t('aboutPage.developmentTeamDesc')}
               </Paragraph>
             </div>
           </Col>
           <Col span={12}>
             <div style={{ textAlign: 'center' }}>
               <InfoCircleOutlined style={{ fontSize: '48px', color: '#52c41a', marginBottom: '16px' }} />
-              <Title level={4}>项目信息</Title>
+              <Title level={4}>{t('aboutPage.projectInfo')}</Title>
               <Paragraph>
-                项目名称：基于多准则决策的智能租房推荐系统设计与实现<br />
-                项目类型：毕业设计<br />
-                开发时间：2024年<br />
-                技术栈：Python + React + TypeScript
+                {t('aboutPage.projectName')}<br />
+                {t('aboutPage.projectType')}<br />
+                {t('aboutPage.developmentTime')}<br />
+                {t('aboutPage.techStack')}
               </Paragraph>
             </div>
           </Col>

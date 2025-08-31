@@ -16,7 +16,7 @@ class AHP:
             criteria: 准则列表
         """
         self.criteria = criteria or [
-            'price', 'area', 'location', 'transportation', 'facility'
+            'price', 'area', 'floor', 'transportation', 'house_type'
         ]
         
         # 随机一致性指标RI值（用于一致性检验）
@@ -34,18 +34,18 @@ class AHP:
         matrix = np.ones((n_criteria, n_criteria))
         
         # 设置默认的相对重要性
-        # 价格和面积相对重要，位置和交通次之，设施最不重要
+        # 价格和面积相对重要，楼层和交通次之，房屋种类最不重要
         importance_ratios = {
             ('price', 'area'): 1.0,      # 价格和面积同等重要
-            ('price', 'location'): 1.5,  # 价格比位置稍重要
+            ('price', 'floor'): 1.5,     # 价格比楼层稍重要
             ('price', 'transportation'): 1.5,  # 价格比交通稍重要
-            ('price', 'facility'): 2.0,  # 价格比设施重要
-            ('area', 'location'): 1.5,   # 面积比位置稍重要
+            ('price', 'house_type'): 2.0, # 价格比房屋种类重要
+            ('area', 'floor'): 1.5,      # 面积比楼层稍重要
             ('area', 'transportation'): 1.5,  # 面积比交通稍重要
-            ('area', 'facility'): 2.0,   # 面积比设施重要
-            ('location', 'transportation'): 1.0,  # 位置和交通同等重要
-            ('location', 'facility'): 1.5,  # 位置比设施稍重要
-            ('transportation', 'facility'): 1.5  # 交通比设施稍重要
+            ('area', 'house_type'): 2.0, # 面积比房屋种类重要
+            ('floor', 'transportation'): 1.0,  # 楼层和交通同等重要
+            ('floor', 'house_type'): 1.5, # 楼层比房屋种类稍重要
+            ('transportation', 'house_type'): 1.5  # 交通比房屋种类稍重要
         }
         
         # 填充矩阵
@@ -165,9 +165,9 @@ class AHP:
         criterion_mapping = {
             'price': 'price_score',
             'area': 'area_score',
-            'location': 'location_score',
+            'floor': 'floor_score',
             'transportation': 'transportation_score',
-            'facility': 'facility_score'
+            'house_type': 'house_type_score'
         }
         
         mapped_criterion = criterion_mapping.get(criterion, criterion)
@@ -236,10 +236,24 @@ class AHP:
             house_result['ahp_rank'] = 0  # 稍后排序
             
             # 添加各项准则权重
+            criterion_weights_detail = {}
             for criterion in self.criteria:
-                house_result[f'{criterion}_ahp_weight'] = float(
-                    house_weights_by_criterion[criterion][i]
-                )
+                criterion_weight = float(house_weights_by_criterion[criterion][i])
+                house_result[f'{criterion}_ahp_weight'] = criterion_weight
+                criterion_weights_detail[criterion] = criterion_weight
+            
+            # 添加详细的计算步骤信息
+            house_result['calculation_details'] = {
+                'algorithm': 'AHP',
+                'criteria_weights': dict(criteria_weights) if criteria_weights else dict(zip(self.criteria, weights)),
+                'house_weights_by_criterion': criterion_weights_detail,
+                'overall_weight': float(overall_weights[i]),
+                'weight_calculation': self._generate_weight_explanation(
+                    house_result, overall_weights[i], criterion_weights_detail, criteria_weights or dict(zip(self.criteria, weights))
+                ),
+                'comparison_matrices': self._get_comparison_matrices_summary(house_weights_by_criterion),
+                'consistency_info': self._calculate_consistency_info()
+            }
             
             results.append(house_result)
         
@@ -247,8 +261,103 @@ class AHP:
         sorted_indices = np.argsort(overall_weights)[::-1]
         for rank, idx in enumerate(sorted_indices):
             results[idx]['ahp_rank'] = rank + 1
+            # 更新排名信息
+            results[idx]['calculation_details']['rank'] = rank + 1
+            results[idx]['calculation_details']['score_explanation'] = self._generate_score_explanation(
+                results[idx], overall_weights[idx], rank + 1
+            )
         
         return results
+    
+    def _generate_weight_explanation(self, house: Dict, overall_weight: float, 
+                                   criterion_weights: Dict, criteria_weights: Dict) -> str:
+        """生成权重计算解释"""
+        explanation_parts = []
+        explanation_parts.append("🔢 AHP权重计算过程:")
+        explanation_parts.append("")
+        
+        for criterion in self.criteria:
+            house_weight = criterion_weights.get(criterion, 0)
+            criteria_weight = criteria_weights.get(criterion, 0)
+            contribution = house_weight * criteria_weight
+            
+            criterion_names_zh = {
+                'price': '💰 价格',
+                'area': '📐 面积', 
+                'floor': '🏢 楼层',
+                'transportation': '🚇 交通',
+                'house_type': '🏠 房屋种类'
+            }
+            
+            explanation_parts.append(
+                f"{criterion_names_zh.get(criterion, criterion)}: "
+                f"房源权重{house_weight:.3f} × 准则权重{criteria_weight:.3f} = {contribution:.3f}"
+            )
+        
+        explanation_parts.append("")
+        explanation_parts.append(f"📊 综合权重: {overall_weight:.3f}")
+        
+        return "\n".join(explanation_parts)
+    
+    def _generate_score_explanation(self, house: Dict, score: float, rank: int) -> str:
+        """生成评分解释说明"""
+        explanation_parts = []
+        
+        # 评分等级
+        if score >= 0.3:
+            grade = "优秀"
+            grade_desc = "该房源在AHP层次分析中表现突出"
+        elif score >= 0.2:
+            grade = "良好"
+            grade_desc = "该房源在AHP分析中表现良好"
+        elif score >= 0.15:
+            grade = "一般"
+            grade_desc = "该房源在AHP分析中表现中等"
+        else:
+            grade = "较差"
+            grade_desc = "该房源在AHP分析中权重较低"
+        
+        explanation_parts.append(f"🏆 AHP排名: 第{rank}位")
+        explanation_parts.append(f"📊 AHP权重: {score:.3f} ({grade})")
+        explanation_parts.append(f"💭 分析: {grade_desc}")
+        explanation_parts.append("")
+        
+        # AHP方法说明
+        explanation_parts.append("📖 AHP方法特点:")
+        explanation_parts.append("• 基于两两比较的层次分析")
+        explanation_parts.append("• 考虑各准则间的相对重要性")
+        explanation_parts.append("• 通过一致性检验确保结果可靠")
+        
+        return "\n".join(explanation_parts)
+    
+    def _get_comparison_matrices_summary(self, house_weights_by_criterion: Dict) -> Dict:
+        """获取比较矩阵摘要信息"""
+        summary = {}
+        for criterion in self.criteria:
+            weights = house_weights_by_criterion[criterion]
+            summary[criterion] = {
+                'max_weight': float(np.max(weights)),
+                'min_weight': float(np.min(weights)),
+                'avg_weight': float(np.mean(weights)),
+                'std_weight': float(np.std(weights))
+            }
+        return summary
+    
+    def _calculate_consistency_info(self) -> Dict:
+        """计算一致性信息"""
+        try:
+            weights, consistency_ratio = self.calculate_weights()
+            return {
+                'consistency_ratio': float(consistency_ratio),
+                'is_consistent': bool(consistency_ratio < 0.1),
+                'consistency_description': "一致性良好" if consistency_ratio < 0.1 else "一致性需要改进"
+            }
+        except Exception:
+            return {
+                'consistency_ratio': 0.0,
+                'is_consistent': bool(True),
+                'consistency_description': "使用默认权重"
+            }
     
     def get_algorithm_info(self) -> Dict:
         """获取算法信息"""

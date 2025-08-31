@@ -1,6 +1,7 @@
 import React from 'react';
 import { Row, Col, Card, Statistic, Button, Typography, Space } from 'antd';
 import { useNavigate } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import {
   HomeOutlined,
   HeartOutlined,
@@ -14,24 +15,25 @@ const { Title, Paragraph } = Typography;
 
 const HomePage: React.FC = () => {
   const navigate = useNavigate();
+  const { t } = useTranslation();
 
   const features = [
     {
       icon: <HeartOutlined style={{ fontSize: '48px', color: '#1890ff' }} />,
-      title: '智能推荐',
-      description: '基于多准则决策算法，为您推荐最适合的房源',
+      title: t('homePage.smartRecommendation'),
+      description: t('homePage.smartRecommendationDesc'),
       action: () => navigate('/recommendations'),
     },
     {
       icon: <SearchOutlined style={{ fontSize: '48px', color: '#52c41a' }} />,
-      title: '房源搜索',
-      description: '海量房源信息，支持多维度筛选和搜索',
+      title: t('homePage.houseSearch'),
+      description: t('homePage.houseSearchDesc'),
       action: () => navigate('/houses'),
     },
     {
       icon: <BarChartOutlined style={{ fontSize: '48px', color: '#faad14' }} />,
-      title: '数据分析',
-      description: '深度分析房源数据，提供决策支持',
+      title: t('homePage.dataAnalysis'),
+      description: t('homePage.dataAnalysisDesc'),
       action: () => navigate('/analysis'),
     },
   ];
@@ -39,23 +41,23 @@ const HomePage: React.FC = () => {
   const algorithms = [
     {
       name: 'TOPSIS',
-      description: '逼近理想解排序法',
-      advantage: '计算简单，结果直观',
+      description: t('homePage.topsisDesc'),
+      advantage: t('homePage.topsisAdvantage'),
     },
     {
       name: 'AHP',
-      description: '层次分析法',
-      advantage: '权重确定科学，一致性检验',
+      description: t('homePage.ahpDesc'),
+      advantage: t('homePage.ahpAdvantage'),
     },
     {
       name: 'ELECTRE',
-      description: '消除和选择转换算法',
-      advantage: '处理不确定性和模糊性',
+      description: t('homePage.electreDesc'),
+      advantage: t('homePage.electreAdvantage'),
     },
     {
       name: 'Pareto',
-      description: '帕累托前沿分析',
-      advantage: '多目标优化，非支配解',
+      description: t('homePage.paretoDesc'),
+      advantage: t('homePage.paretoAdvantage'),
     },
   ];
 
@@ -64,10 +66,10 @@ const HomePage: React.FC = () => {
       {/* 欢迎区域 */}
       <div style={{ textAlign: 'center', marginBottom: '48px' }}>
         <Title level={1} style={{ color: '#1890ff', marginBottom: '16px' }}>
-          欢迎使用智能租房推荐系统
+          {t('homePage.welcome')}
         </Title>
         <Paragraph style={{ fontSize: '18px', color: '#666' }}>
-          基于多准则决策算法，帮助您在众多房源中找到最适合的选择
+          {t('homePage.subtitle')}
         </Paragraph>
         <Space size="large">
           <Button 
@@ -76,14 +78,14 @@ const HomePage: React.FC = () => {
             icon={<RocketOutlined />}
             onClick={() => navigate('/recommendations')}
           >
-            开始推荐
+            {t('homePage.startRecommendation')}
           </Button>
           <Button 
             size="large" 
             icon={<SearchOutlined />}
             onClick={() => navigate('/houses')}
           >
-            浏览房源
+            {t('homePage.browseHouses')}
           </Button>
         </Space>
       </div>
@@ -93,7 +95,7 @@ const HomePage: React.FC = () => {
         <Col span={6}>
           <Card>
             <Statistic
-              title="总房源数"
+              title={t('homePage.totalHouses')}
               value={1128}
               prefix={<HomeOutlined />}
               valueStyle={{ color: '#3f8600' }}
@@ -103,7 +105,7 @@ const HomePage: React.FC = () => {
         <Col span={6}>
           <Card>
             <Statistic
-              title="推荐算法"
+              title={t('homePage.algorithms')}
               value={4}
               prefix={<TrophyOutlined />}
               valueStyle={{ color: '#1890ff' }}
@@ -113,7 +115,7 @@ const HomePage: React.FC = () => {
         <Col span={6}>
           <Card>
             <Statistic
-              title="覆盖区域"
+              title={t('homePage.coverage')}
               value={8}
               prefix={<HomeOutlined />}
               valueStyle={{ color: '#722ed1' }}
@@ -123,7 +125,7 @@ const HomePage: React.FC = () => {
         <Col span={6}>
           <Card>
             <Statistic
-              title="用户满意度"
+              title={t('homePage.satisfaction')}
               value={96.8}
               suffix="%"
               prefix={<HeartOutlined />}
@@ -135,7 +137,7 @@ const HomePage: React.FC = () => {
 
       {/* 核心功能 */}
       <Title level={2} style={{ marginBottom: '24px' }}>
-        核心功能
+        {t('homePage.coreFeatures')}
       </Title>
       <Row gutter={[16, 16]} style={{ marginBottom: '48px' }}>
         {features.map((feature, index) => (
@@ -159,7 +161,7 @@ const HomePage: React.FC = () => {
 
       {/* 算法介绍 */}
       <Title level={2} style={{ marginBottom: '24px' }}>
-        推荐算法
+        {t('homePage.recommendationAlgorithms')}
       </Title>
       <Row gutter={[16, 16]} style={{ marginBottom: '48px' }}>
         {algorithms.map((algorithm, index) => (
@@ -181,42 +183,38 @@ const HomePage: React.FC = () => {
 
       {/* 系统特色 */}
       <Title level={2} style={{ marginBottom: '24px' }}>
-        系统特色
+        {t('homePage.systemFeatures')}
       </Title>
       <Row gutter={[16, 16]}>
         <Col span={12}>
           <Card>
-            <Title level={4}>🎯 多准则决策</Title>
+            <Title level={4}>🎯 {t('homePage.multiCriteria')}</Title>
             <Paragraph>
-              综合考虑价格、面积、位置、交通、设施等多个维度，
-              通过科学的算法模型为用户提供最优选择。
+              {t('homePage.multiCriteriaDesc')}
             </Paragraph>
           </Card>
         </Col>
         <Col span={12}>
           <Card>
-            <Title level={4}>📊 可视化分析</Title>
+            <Title level={4}>📊 {t('homePage.visualization')}</Title>
             <Paragraph>
-              提供丰富的图表展示，包括雷达图、平行坐标图、
-              热力图等，帮助用户直观理解房源特征。
+              {t('homePage.visualizationDesc')}
             </Paragraph>
           </Card>
         </Col>
         <Col span={12}>
           <Card>
-            <Title level={4}>🤖 智能推荐</Title>
+            <Title level={4}>🤖 {t('homePage.intelligentRecommendation')}</Title>
             <Paragraph>
-              基于用户偏好和房源特征，自动计算综合评分，
-              推荐最适合的房源组合。
+              {t('homePage.intelligentRecommendationDesc')}
             </Paragraph>
           </Card>
         </Col>
         <Col span={12}>
           <Card>
-            <Title level={4}>🔄 实时更新</Title>
+            <Title level={4}>🔄 {t('homePage.realTimeUpdate')}</Title>
             <Paragraph>
-              定期爬取最新房源信息，确保数据时效性，
-              为用户提供最新的租房选择。
+              {t('homePage.realTimeUpdateDesc')}
             </Paragraph>
           </Card>
         </Col>

@@ -18,27 +18,27 @@ class ELECTRE:
         self.criteria_weights = criteria_weights or {
             'price': 0.25,
             'area': 0.25,
-            'location': 0.2,
+            'floor': 0.2,
             'transportation': 0.2,
-            'facility': 0.1
+            'house_type': 0.1
         }
         
         # 准则类型
         self.criteria_types = {
             'price': 'cost',           # 价格越低越好
             'area': 'benefit',         # 面积越大越好
-            'location': 'benefit',     # 位置评分越高越好
+            'floor': 'benefit',        # 楼层评分越高越好
             'transportation': 'benefit', # 交通评分越高越好
-            'facility': 'benefit'      # 设施评分越高越好
+            'house_type': 'benefit'    # 房屋种类评分越高越好
         }
         
         # 准则映射
         self.criteria_mapping = {
             'price': 'price_score',
             'area': 'area_score',
-            'location': 'location_score',
+            'floor': 'floor_score',
             'transportation': 'transportation_score',
-            'facility': 'facility_score'
+            'house_type': 'house_type_score'
         }
         
         # 阈值参数
@@ -297,6 +297,41 @@ class ELECTRE:
             house['outflow'] = int(np.sum(outranking_matrix[house_idx, :]))
             house['inflow'] = int(np.sum(outranking_matrix[:, house_idx]))
             
+            # 添加详细的计算步骤信息
+            house['calculation_details'] = {
+                'algorithm': 'ELECTRE',
+                'normalized_values': {
+                    criterion: float(normalized_matrix[house_idx, j]) 
+                    for j, criterion in enumerate(criteria_names)
+                },
+                'weighted_values': {
+                    criterion: float(weighted_matrix[house_idx, j]) 
+                    for j, criterion in enumerate(criteria_names)
+                },
+                'concordance_analysis': self._analyze_concordance(
+                    house_idx, concordance_matrix, criteria_names
+                ),
+                'discordance_analysis': self._analyze_discordance(
+                    house_idx, discordance_matrix, criteria_names
+                ),
+                'outranking_analysis': self._analyze_outranking(
+                    house_idx, outranking_matrix, houses_data
+                ),
+                'flow_analysis': {
+                    'outflow': int(np.sum(outranking_matrix[house_idx, :])),
+                    'inflow': int(np.sum(outranking_matrix[:, house_idx])),
+                    'net_flow': float(net_flow[house_idx])
+                },
+                'criteria_weights': dict(self.criteria_weights),
+                'thresholds': {
+                    'concordance': self.concordance_threshold,
+                    'discordance': self.discordance_threshold
+                },
+                'score_explanation': self._generate_score_explanation(
+                    house, net_flow[house_idx], i + 1, house['outflow'], house['inflow']
+                )
+            }
+            
             # 添加各项评分
             for criterion in criteria_names:
                 mapped_criterion = self.criteria_mapping[criterion]
@@ -305,6 +340,103 @@ class ELECTRE:
             results.append(house)
         
         return results
+    
+    def _analyze_concordance(self, house_idx: int, concordance_matrix: np.ndarray, criteria_names: List[str]) -> Dict:
+        """分析一致性关系"""
+        n_houses = concordance_matrix.shape[0]
+        concordance_with_others = []
+        
+        for i in range(n_houses):
+            if i != house_idx:
+                concordance_with_others.append(concordance_matrix[house_idx, i])
+        
+        return {
+            'avg_concordance': float(np.mean(concordance_with_others)),
+            'max_concordance': float(np.max(concordance_with_others)),
+            'min_concordance': float(np.min(concordance_with_others)),
+            'concordance_above_threshold': int(np.sum(np.array(concordance_with_others) >= self.concordance_threshold)),
+            'total_comparisons': len(concordance_with_others)
+        }
+    
+    def _analyze_discordance(self, house_idx: int, discordance_matrix: np.ndarray, criteria_names: List[str]) -> Dict:
+        """分析不一致性关系"""
+        n_houses = discordance_matrix.shape[0]
+        discordance_with_others = []
+        
+        for i in range(n_houses):
+            if i != house_idx:
+                discordance_with_others.append(discordance_matrix[house_idx, i])
+        
+        return {
+            'avg_discordance': float(np.mean(discordance_with_others)),
+            'max_discordance': float(np.max(discordance_with_others)),
+            'min_discordance': float(np.min(discordance_with_others)),
+            'discordance_below_threshold': int(np.sum(np.array(discordance_with_others) <= self.discordance_threshold)),
+            'total_comparisons': len(discordance_with_others)
+        }
+    
+    def _analyze_outranking(self, house_idx: int, outranking_matrix: np.ndarray, houses_data: List[Dict]) -> Dict:
+        """分析优势关系"""
+        n_houses = outranking_matrix.shape[0]
+        
+        # 该房源优于多少其他房源
+        dominates = []
+        # 该房源被多少其他房源优于
+        dominated_by = []
+        
+        for i in range(n_houses):
+            if i != house_idx:
+                if outranking_matrix[house_idx, i] == 1:
+                    dominates.append(i)
+                if outranking_matrix[i, house_idx] == 1:
+                    dominated_by.append(i)
+        
+        return {
+            'dominates_count': len(dominates),
+            'dominated_by_count': len(dominated_by),
+            'dominance_ratio': len(dominates) / (n_houses - 1) if n_houses > 1 else 0,
+            'dominated_ratio': len(dominated_by) / (n_houses - 1) if n_houses > 1 else 0,
+            'net_dominance': len(dominates) - len(dominated_by)
+        }
+    
+    def _generate_score_explanation(self, house: Dict, net_flow: float, rank: int, outflow: int, inflow: int) -> str:
+        """生成评分解释说明"""
+        explanation_parts = []
+        
+        # 评分等级
+        if net_flow > 2:
+            grade = "优秀"
+            grade_desc = "该房源在多数比较中占优势，综合表现突出"
+        elif net_flow > 0:
+            grade = "良好"
+            grade_desc = "该房源整体优势明显，表现良好"
+        elif net_flow > -2:
+            grade = "一般"
+            grade_desc = "该房源表现中等，优劣势并存"
+        else:
+            grade = "较差"
+            grade_desc = "该房源在多数比较中处于劣势"
+        
+        explanation_parts.append(f"🏆 ELECTRE排名: 第{rank}位")
+        explanation_parts.append(f"📊 净流量: {net_flow:.1f} ({grade})")
+        explanation_parts.append(f"💭 分析: {grade_desc}")
+        explanation_parts.append("")
+        
+        # 流量分析
+        explanation_parts.append("🔄 流量分析:")
+        explanation_parts.append(f"  ⬆️ 流出量: {outflow} (优于其他房源的数量)")
+        explanation_parts.append(f"  ⬇️ 流入量: {inflow} (被其他房源优于的数量)")
+        explanation_parts.append(f"  ⚖️ 净流量: {net_flow:.1f} (流出量 - 流入量)")
+        explanation_parts.append("")
+        
+        # ELECTRE方法说明
+        explanation_parts.append("📖 ELECTRE方法特点:")
+        explanation_parts.append("• 基于优势关系的排序方法")
+        explanation_parts.append("• 考虑一致性和不一致性指标")
+        explanation_parts.append("• 通过阈值判断方案间的优劣关系")
+        explanation_parts.append("• 净流量越大表示综合优势越明显")
+        
+        return "\n".join(explanation_parts)
     
     def get_algorithm_info(self) -> Dict:
         """获取算法信息"""

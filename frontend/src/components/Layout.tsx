@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Layout as AntLayout, Menu, Button, theme } from 'antd';
 import { useNavigate, useLocation } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import {
   HomeOutlined,
   HeartOutlined,
@@ -9,7 +10,9 @@ import {
   InfoCircleOutlined,
   MenuFoldOutlined,
   MenuUnfoldOutlined,
+  DatabaseOutlined,
 } from '@ant-design/icons';
+import LanguageSwitcher from './LanguageSwitcher';
 
 const { Header, Sider, Content } = AntLayout;
 
@@ -21,6 +24,7 @@ const Layout: React.FC<LayoutProps> = ({ children }) => {
   const [collapsed, setCollapsed] = useState(false);
   const navigate = useNavigate();
   const location = useLocation();
+  const { t } = useTranslation();
   const {
     token: { colorBgContainer, borderRadiusLG },
   } = theme.useToken();
@@ -29,27 +33,32 @@ const Layout: React.FC<LayoutProps> = ({ children }) => {
     {
       key: '/',
       icon: <HomeOutlined />,
-      label: '首页',
+      label: t('navigation.home'),
     },
     {
       key: '/recommendations',
       icon: <HeartOutlined />,
-      label: '智能推荐',
+      label: t('navigation.recommendations'),
     },
     {
       key: '/houses',
       icon: <SearchOutlined />,
-      label: '房源列表',
+      label: t('navigation.houses'),
     },
     {
       key: '/analysis',
       icon: <BarChartOutlined />,
-      label: '数据分析',
+      label: t('navigation.analysis'),
+    },
+    {
+      key: '/data',
+      icon: <DatabaseOutlined />,
+      label: t('navigation.data'),
     },
     {
       key: '/about',
       icon: <InfoCircleOutlined />,
-      label: '关于系统',
+      label: t('navigation.about'),
     },
   ];
 
@@ -74,25 +83,30 @@ const Layout: React.FC<LayoutProps> = ({ children }) => {
         />
       </Sider>
       <AntLayout>
-        <Header style={{ padding: 0, background: colorBgContainer }}>
-          <Button
-            type="text"
-            icon={collapsed ? <MenuUnfoldOutlined /> : <MenuFoldOutlined />}
-            onClick={() => setCollapsed(!collapsed)}
-            style={{
-              fontSize: '16px',
-              width: 64,
-              height: 64,
-            }}
-          />
-          <div style={{ 
-            display: 'inline-block', 
-            marginLeft: '20px',
-            fontSize: '18px',
-            fontWeight: 'bold',
-            color: '#1890ff'
-          }}>
-            智能租房推荐系统
+        <Header style={{ padding: 0, background: colorBgContainer, display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+          <div style={{ display: 'flex', alignItems: 'center' }}>
+            <Button
+              type="text"
+              icon={collapsed ? <MenuUnfoldOutlined /> : <MenuFoldOutlined />}
+              onClick={() => setCollapsed(!collapsed)}
+              style={{
+                fontSize: '16px',
+                width: 64,
+                height: 64,
+              }}
+            />
+            <div style={{ 
+              display: 'inline-block', 
+              marginLeft: '20px',
+              fontSize: '18px',
+              fontWeight: 'bold',
+              color: '#1890ff'
+            }}>
+              {t('navigation.systemTitle')}
+            </div>
+          </div>
+          <div style={{ marginRight: '24px' }}>
+            <LanguageSwitcher />
           </div>
         </Header>
         <Content
