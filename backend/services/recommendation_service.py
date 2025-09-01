@@ -69,6 +69,13 @@ class RecommendationService:
         for house in houses:
             house.calculate_scores(weights)
         
+        # 保存评分到数据库
+        try:
+            db.session.commit()
+        except Exception as e:
+            db.session.rollback()
+            print(f"保存评分到数据库失败: {e}")
+        
         # 转换为字典格式
         houses_data = [house.to_dict() for house in houses]
         
@@ -82,8 +89,14 @@ class RecommendationService:
         elif algorithm == 'ELECTRE':
             electre = ELECTRE(weights)
             results = electre.evaluate(houses_data)
+        elif algorithm == 'PARETO':
+            pareto = ParetoAnalysis()
+            results = pareto.get_pareto_houses(houses_data, n_recommendations)
         else:
             raise ValueError(f'不支持的算法: {algorithm}')
+        
+        # 基于五项权重进行综合评分并排序
+        results = self._calculate_weighted_scores_and_sort(results, weights)
         
         # 获取Pareto前沿解
         pareto_analysis = ParetoAnalysis()
@@ -178,6 +191,61 @@ class RecommendationService:
         
         return filtered_houses
     
+    def _calculate_weighted_scores_and_sort(self, houses_data: List[Dict], weights: Dict) -> List[Dict]:
+        """
+        基于五项权重计算综合评分并按分数从高到低排序
+        
+        Args:
+            houses_data: 房源数据列表
+            weights: 权重字典
+            
+        Returns:
+            sorted_houses: 按综合评分排序的房源列表
+        """
+        # 定义五项指标的评分字段
+        score_fields = {
+            'price': 'price_score',
+            'area': 'area_score', 
+            'floor': 'floor_score',
+            'transportation': 'transportation_score',
+            'house_type': 'house_type_score'
+        }
+        
+        # 为每个房源计算综合评分
+        for house in houses_data:
+            weighted_score = 0.0
+            
+            # 计算加权综合评分
+            for criterion, weight in weights.items():
+                if criterion in score_fields:
+                    score_field = score_fields[criterion]
+                    score = house.get(score_field, 0.0)
+                    weighted_score += weight * score
+            
+            # 保存综合评分
+            house['weighted_comprehensive_score'] = weighted_score
+            
+            # 保存各项指标的详细评分
+            house['detailed_scores'] = {}
+            for criterion, weight in weights.items():
+                if criterion in score_fields:
+                    score_field = score_fields[criterion]
+                    score = house.get(score_field, 0.0)
+                    house['detailed_scores'][criterion] = {
+                        'score': score,
+                        'weight': weight,
+                        'contribution': weight * score
+                    }
+        
+        # 按综合评分从高到低排序
+        sorted_houses = sorted(houses_data, key=lambda x: x.get('weighted_comprehensive_score', 0.0), reverse=True)
+        
+        # 添加排名
+        for i, house in enumerate(sorted_houses):
+            house['weighted_rank'] = i + 1
+        
+        return sorted_houses
+    
     def _get_algorithm_comparison_info(self, algorithm: str, recommendations: List[Dict]) -> Dict:
         """
         获取算法对比信息
@@ -216,6 +284,15 @@ class RecommendationService:
                 'best_for': '需要明确优劣关系且允许部分不可比时',
                 'score_range': '净流量值',
                 'score_meaning': '正值表示优势，负值表示劣势，绝对值表示优势强度'
+            },
+            'PARETO': {
+                'name': '帕累托最优解算法',
+                'description': '基于帕累托最优原理寻找非支配解集',
+                'strengths': ['多目标优化', '非支配解集', '权衡分析'],
+                'weaknesses': ['解集可能较大', '需要后续选择', '计算复杂'],
+                'best_for': '需要多目标决策和权衡分析时',
+                'score_range': '支配关系',
+                'score_meaning': '非支配解表示在所有目标上都不被其他解完全超越'
             }
         }
         
@@ -223,13 +300,8 @@ class RecommendationService:
         
         # 分析推荐结果的分布
         if recommendations:
-            scores = []
-            if algorithm == 'TOPSIS':
-                scores = [rec.get('topsis_score', 0) for rec in recommendations]
-            elif algorithm == 'AHP':
-                scores = [rec.get('ahp_score', 0) for rec in recommendations]
-            elif algorithm == 'ELECTRE':
-                scores = [rec.get('electre_score', 0) for rec in recommendations]
+            # 使用新的加权综合评分
+            scores = [rec.get('weighted_comprehensive_score', 0) for rec in recommendations]
             
             score_stats = {
                 'mean': float(np.mean(scores)) if scores else 0,
@@ -253,52 +325,29 @@ class RecommendationService:
         if not recommendations:
             return {'quality': 'poor', 'reason': '无推荐结果'}
         
-        # 根据不同算法评估质量
-        if algorithm == 'TOPSIS':
-            scores = [rec.get('topsis_score', 0) for rec in recommendations]
-            avg_score = np.mean(scores)
-            if avg_score > 0.7:
-                quality = 'excellent'
-                reason = '推荐房源综合评分很高，接近理想解'
-            elif avg_score > 0.5:
-                quality = 'good'
-                reason = '推荐房源综合评分良好'
-            elif avg_score > 0.3:
-                quality = 'fair'
-                reason = '推荐房源评分中等，有改进空间'
-            else:
-                quality = 'poor'
-                reason = '推荐房源评分较低，建议调整筛选条件'
+        # 使用新的加权综合评分评估质量
+        scores = [rec.get('weighted_comprehensive_score', 0) for rec in recommendations]
+        avg_score = np.mean(scores)
+        score_range = np.max(scores) - np.min(scores) if len(scores) > 1 else 0
         
-        elif algorithm == 'AHP':
-            scores = [rec.get('ahp_score', 0) for rec in recommendations]
-            score_range = np.max(scores) - np.min(scores) if len(scores) > 1 else 0
-            if score_range > 0.1:
-                quality = 'excellent'
-                reason = '房源权重差异明显，层次分析效果好'
-            elif score_range > 0.05:
-                quality = 'good'
-                reason = '房源权重有一定差异，分析结果可靠'
-            else:
-                quality = 'fair'
-                reason = '房源权重差异较小，可能需要调整比较矩阵'
-        
-        elif algorithm == 'ELECTRE':
-            scores = [rec.get('electre_score', 0) for rec in recommendations]
-            positive_scores = [s for s in scores if s > 0]
-            if len(positive_scores) >= len(scores) * 0.6:
-                quality = 'excellent'
-                reason = '多数推荐房源具有明显优势'
-            elif len(positive_scores) >= len(scores) * 0.4:
-                quality = 'good'
-                reason = '推荐房源整体表现良好'
-            else:
-                quality = 'fair'
-                reason = '推荐房源优势不够明显'
-        
+        if avg_score > 0.7:
+            quality = 'excellent'
+            reason = '推荐房源加权综合评分很高，各项指标表现优秀'
+        elif avg_score > 0.5:
+            quality = 'good'
+            reason = '推荐房源加权综合评分良好，整体表现不错'
+        elif avg_score > 0.3:
+            quality = 'fair'
+            reason = '推荐房源加权综合评分中等，有改进空间'
         else:
-            quality = 'unknown'
-            reason = '未知算法'
+            quality = 'poor'
+            reason = '推荐房源加权综合评分较低，建议调整权重或筛选条件'
+        
+        # 如果评分差异较大，说明排序效果更好
+        if score_range > 0.2:
+            reason += '，评分差异明显，排序效果良好'
+        elif score_range < 0.05:
+            reason += '，评分差异较小，建议调整权重设置'
         
         return {'quality': quality, 'reason': reason}
     
@@ -306,23 +355,32 @@ class RecommendationService:
         """生成算法对比建议"""
         suggestions = []
         
+        # 基于加权综合评分的建议
+        if score_stats['std'] < 0.1:
+            suggestions.append("⚠️ 评分差异较小，建议调整权重设置以增加区分度")
+        
+        if score_stats['mean'] < 0.5:
+            suggestions.append("💡 平均评分较低，建议调整筛选条件或权重设置")
+        
+        if score_stats['range'] > 0.3:
+            suggestions.append("✅ 评分差异明显，排序效果良好")
+        
+        # 算法特定建议
         if current_algorithm == 'TOPSIS':
-            suggestions.append("💡 如果希望更注重专家判断，可以尝试AHP算法")
-            suggestions.append("💡 如果希望明确优劣关系，可以尝试ELECTRE算法")
-            if score_stats['std'] < 0.1:
-                suggestions.append("⚠️ 评分差异较小，建议调整权重设置或筛选条件")
+            suggestions.append("💡 当前使用TOPSIS算法，基于理想解距离进行排序")
+            suggestions.append("💡 如需更注重专家判断，可尝试AHP算法")
         
         elif current_algorithm == 'AHP':
-            suggestions.append("💡 如果希望更客观的数值分析，可以尝试TOPSIS算法")
-            suggestions.append("💡 如果希望处理不可比较的情况，可以尝试ELECTRE算法")
-            if score_stats['range'] < 0.05:
-                suggestions.append("⚠️ 权重差异较小，建议检查比较矩阵设置")
+            suggestions.append("💡 当前使用AHP算法，基于层次分析进行排序")
+            suggestions.append("💡 如需更客观的数值分析，可尝试TOPSIS算法")
         
         elif current_algorithm == 'ELECTRE':
-            suggestions.append("💡 如果希望更直观的评分结果，可以尝试TOPSIS算法")
-            suggestions.append("💡 如果希望层次化分析，可以尝试AHP算法")
-            if abs(score_stats['mean']) < 1:
-                suggestions.append("⚠️ 优势关系不够明显，建议调整阈值参数")
+            suggestions.append("💡 当前使用ELECTRE算法，基于优势关系进行排序")
+            suggestions.append("💡 如需更直观的评分结果，可尝试TOPSIS算法")
+        
+        elif current_algorithm == 'PARETO':
+            suggestions.append("💡 当前使用PARETO算法，基于帕累托最优进行多目标优化")
+            suggestions.append("💡 如需单一综合评分，可尝试TOPSIS或AHP算法")
         
         return suggestions
     

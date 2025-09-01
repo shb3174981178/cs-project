@@ -971,14 +971,14 @@ const DataManagementPage: React.FC = () => {
         </TabPane>
 
         {/* 导入数据库 */}
-        <TabPane tab={<span><UploadOutlined />导入数据库</span>} key="import">
-          <Card title="数据库导入">
+        <TabPane tab={<span><UploadOutlined />{t('dataManagementPage.importDatabase')}</span>} key="import">
+          <Card title={t('dataManagementPage.databaseImport')}>
             <Button
               type="primary"
               icon={<UploadOutlined />}
               onClick={() => setImportModalVisible(true)}
             >
-              导入数据
+              {t('dataManagementPage.importData')}
             </Button>
           </Card>
         </TabPane>
@@ -1562,7 +1562,7 @@ const DataManagementPage: React.FC = () => {
 
       {/* 导入数据库模态框 */}
       <Modal
-        title="导入数据库"
+        title={t('dataManagementPage.importDatabase')}
         open={importModalVisible}
         onCancel={() => setImportModalVisible(false)}
         footer={null}

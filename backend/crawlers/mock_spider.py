@@ -10,6 +10,12 @@ from datetime import datetime
 from typing import List, Dict
 import logging
 import time
+import sys
+import os
+
+# 添加services目录到路径
+sys.path.append(os.path.join(os.path.dirname(__file__), '..', 'services'))
+from boundary_service import boundary_service
 
 logger = logging.getLogger(__name__)
 
@@ -30,6 +36,70 @@ class MockSpider:
             'shanghai': ['黄浦区', '徐汇区', '长宁区', '静安区', '普陀区', '虹口区', '杨浦区', '闵行区', '宝山区', '嘉定区', '浦东新区', '金山区', '松江区', '青浦区', '奉贤区', '崇明区'],
             'guangzhou': ['越秀区', '海珠区', '荔湾区', '天河区', '白云区', '黄埔区', '番禺区', '花都区', '南沙区', '从化区', '增城区'],
             'shenzhen': ['福田区', '罗湖区', '南山区', '宝安区', '龙岗区', '盐田区', '龙华区', '坪山区', '光明区']
+        }
+        
+        # 为每个城市的各个区域配置真实的地理坐标范围
+        self.district_coordinates = {
+            'beijing': {
+                '朝阳区': {'lat': (39.85, 40.05), 'lng': (116.35, 116.55)},
+                '海淀区': {'lat': (39.90, 40.10), 'lng': (116.25, 116.45)},
+                '西城区': {'lat': (39.88, 39.95), 'lng': (116.35, 116.42)},
+                '东城区': {'lat': (39.88, 39.95), 'lng': (116.40, 116.47)},
+                '丰台区': {'lat': (39.80, 39.95), 'lng': (116.25, 116.40)},
+                '石景山区': {'lat': (39.85, 39.95), 'lng': (116.15, 116.25)},
+                '昌平区': {'lat': (40.00, 40.20), 'lng': (116.20, 116.40)},
+                '大兴区': {'lat': (39.60, 39.80), 'lng': (116.30, 116.50)},
+                '通州区': {'lat': (39.80, 40.00), 'lng': (116.50, 116.70)},
+                '顺义区': {'lat': (40.00, 40.20), 'lng': (116.50, 116.70)},
+                '房山区': {'lat': (39.60, 39.80), 'lng': (116.00, 116.20)},
+                '门头沟区': {'lat': (39.90, 40.10), 'lng': (115.80, 116.00)},
+                '怀柔区': {'lat': (40.20, 40.40), 'lng': (116.50, 116.70)},
+                '平谷区': {'lat': (40.00, 40.20), 'lng': (116.80, 117.00)},
+                '密云区': {'lat': (40.30, 40.50), 'lng': (116.70, 116.90)},
+                '延庆区': {'lat': (40.40, 40.60), 'lng': (115.80, 116.00)}
+            },
+            'shanghai': {
+                '黄浦区': {'lat': (31.20, 31.25), 'lng': (121.45, 121.50)},
+                '徐汇区': {'lat': (31.15, 31.25), 'lng': (121.40, 121.50)},
+                '长宁区': {'lat': (31.20, 31.30), 'lng': (121.35, 121.45)},
+                '静安区': {'lat': (31.20, 31.30), 'lng': (121.40, 121.50)},
+                '普陀区': {'lat': (31.20, 31.30), 'lng': (121.30, 121.40)},
+                '虹口区': {'lat': (31.25, 31.35), 'lng': (121.45, 121.55)},
+                '杨浦区': {'lat': (31.25, 31.35), 'lng': (121.50, 121.60)},
+                '闵行区': {'lat': (31.00, 31.20), 'lng': (121.30, 121.50)},
+                '宝山区': {'lat': (31.30, 31.50), 'lng': (121.40, 121.60)},
+                '嘉定区': {'lat': (31.30, 31.50), 'lng': (121.20, 121.40)},
+                '浦东新区': {'lat': (31.00, 31.30), 'lng': (121.50, 121.80)},
+                '金山区': {'lat': (30.70, 30.90), 'lng': (121.20, 121.40)},
+                '松江区': {'lat': (30.90, 31.10), 'lng': (121.10, 121.30)},
+                '青浦区': {'lat': (31.10, 31.30), 'lng': (120.90, 121.10)},
+                '奉贤区': {'lat': (30.80, 31.00), 'lng': (121.40, 121.60)},
+                '崇明区': {'lat': (31.50, 31.70), 'lng': (121.30, 121.50)}
+            },
+            'guangzhou': {
+                '越秀区': {'lat': (23.10, 23.15), 'lng': (113.25, 113.30)},
+                '海珠区': {'lat': (23.05, 23.15), 'lng': (113.25, 113.35)},
+                '荔湾区': {'lat': (23.10, 23.15), 'lng': (113.20, 113.30)},
+                '天河区': {'lat': (23.10, 23.20), 'lng': (113.30, 113.40)},
+                '白云区': {'lat': (23.15, 23.35), 'lng': (113.20, 113.40)},
+                '黄埔区': {'lat': (23.00, 23.20), 'lng': (113.40, 113.60)},
+                '番禺区': {'lat': (22.90, 23.10), 'lng': (113.30, 113.50)},
+                '花都区': {'lat': (23.30, 23.50), 'lng': (113.10, 113.30)},
+                '南沙区': {'lat': (22.70, 22.90), 'lng': (113.40, 113.60)},
+                '从化区': {'lat': (23.50, 23.70), 'lng': (113.40, 113.60)},
+                '增城区': {'lat': (23.20, 23.40), 'lng': (113.60, 113.80)}
+            },
+            'shenzhen': {
+                '福田区': {'lat': (22.50, 22.60), 'lng': (114.00, 114.10)},
+                '罗湖区': {'lat': (22.50, 22.60), 'lng': (114.10, 114.20)},
+                '南山区': {'lat': (22.45, 22.55), 'lng': (113.90, 114.00)},
+                '宝安区': {'lat': (22.50, 22.70), 'lng': (113.80, 114.00)},
+                '龙岗区': {'lat': (22.60, 22.80), 'lng': (114.10, 114.30)},
+                '盐田区': {'lat': (22.50, 22.60), 'lng': (114.20, 114.30)},
+                '龙华区': {'lat': (22.60, 22.80), 'lng': (114.00, 114.20)},
+                '坪山区': {'lat': (22.70, 22.90), 'lng': (114.30, 114.50)},
+                '光明区': {'lat': (22.70, 22.90), 'lng': (113.90, 114.10)}
+            }
         }
         
         # 为每个城市配置专门的街道名称
@@ -92,6 +162,46 @@ class MockSpider:
             '深南大道', '福田路', '罗湖路', '南山路', '宝安路', '龙岗路'
         ]
     
+    def _generate_coordinates_for_district(self, city: str, district: str) -> tuple:
+        """为指定区域生成真实的地理坐标"""
+        # 将英文城市代码转换为中文城市名
+        city_name_map = {
+            'beijing': '北京',
+            'shanghai': '上海',
+            'guangzhou': '广州',
+            'shenzhen': '深圳'
+        }
+        city_name = city_name_map.get(city, '北京')
+        
+        try:
+            # 使用边界服务生成符合真实行政边界的坐标
+            lat, lng = boundary_service.generate_point_in_district(city_name, district)
+            return (round(lat, 6), round(lng, 6))
+        except Exception as e:
+            logger.warning(f"使用边界服务生成坐标失败，回退到默认方法: {e}")
+            # 回退到原来的方法
+            city_coords = self.district_coordinates.get(city, {})
+            district_coords = city_coords.get(district, {})
+            
+            if not district_coords:
+                # 如果没有找到具体区域坐标，使用城市中心坐标
+                city_centers = {
+                    'beijing': (39.9042, 116.4074),
+                    'shanghai': (31.2304, 121.4737),
+                    'guangzhou': (23.1291, 113.2644),
+                    'shenzhen': (22.5431, 114.0579)
+                }
+                center_lat, center_lng = city_centers.get(city, (39.9042, 116.4074))
+                # 在中心点附近随机生成坐标
+                lat = center_lat + random.uniform(-0.05, 0.05)
+                lng = center_lng + random.uniform(-0.05, 0.05)
+            else:
+                # 在区域坐标范围内随机生成
+                lat = random.uniform(district_coords['lat'][0], district_coords['lat'][1])
+                lng = random.uniform(district_coords['lng'][0], district_coords['lng'][1])
+            
+            return (round(lat, 6), round(lng, 6))
+
     def generate_mock_houses(self, city: str, count: int = 20) -> List[Dict]:
         """生成模拟房源数据"""
         houses = []
@@ -125,6 +235,9 @@ class MockSpider:
             # 生成地址（使用城市特定的街道）
             address = self._generate_address_for_city(district, city)
             
+            # 为指定区域生成真实的地理坐标
+            latitude, longitude = self._generate_coordinates_for_district(city, district)
+            
             # 生成房源数据
             house_data = {
                 'title': title,
@@ -134,6 +247,8 @@ class MockSpider:
                 'city': city_name,  # 添加城市字段
                 'district': district,
                 'address': address,
+                'latitude': latitude,
+                'longitude': longitude,
                 'source': 'mock',
                 'source_id': f'mock_{random.randint(10000, 99999)}',
                 'url': f'https://mock.example.com/house/{random.randint(10000, 99999)}',
@@ -305,9 +420,11 @@ class MockSpider:
             
             # 根据质量添加额外字段
             if completeness > 0.5:
+                # 为指定区域生成真实的地理坐标
+                latitude, longitude = self._generate_coordinates_for_district(city, district)
                 house_data.update({
-                    'latitude': round(random.uniform(39.0, 41.0), 6),
-                    'longitude': round(random.uniform(115.0, 117.0), 6),
+                    'latitude': latitude,
+                    'longitude': longitude,
                     'subway_distance': random.randint(100, 2000),
                     'elevator': has_elevator == '有',
                     'parking': has_parking == '有'

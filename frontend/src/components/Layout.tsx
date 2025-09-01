@@ -11,6 +11,8 @@ import {
   MenuFoldOutlined,
   MenuUnfoldOutlined,
   DatabaseOutlined,
+  EnvironmentOutlined,
+  PieChartOutlined,
 } from '@ant-design/icons';
 import LanguageSwitcher from './LanguageSwitcher';
 
@@ -44,6 +46,16 @@ const Layout: React.FC<LayoutProps> = ({ children }) => {
       key: '/houses',
       icon: <SearchOutlined />,
       label: t('navigation.houses'),
+    },
+    {
+      key: '/maps',
+      icon: <EnvironmentOutlined />,
+      label: t('navigation.maps'),
+    },
+    {
+      key: '/visualization',
+      icon: <PieChartOutlined />,
+      label: t('navigation.visualization'),
     },
     {
       key: '/analysis',

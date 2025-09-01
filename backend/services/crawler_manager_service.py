@@ -284,10 +284,12 @@ class CrawlerManagerService:
             
             db.session.commit()
             logger.info(f"成功保存 {saved_count} 条房源数据到数据库")
+            return saved_count
             
         except Exception as e:
             logger.error(f"保存到数据库失败: {e}")
             db.session.rollback()
+            return 0
     
     def _generate_house_hash(self, house_data: Dict) -> str:
         """生成房源哈希"""

@@ -26,7 +26,7 @@ def manage_houses():
             page = request.args.get('page', 1, type=int)
             per_page = request.args.get('per_page', 100, type=int)  # 默认改为100
             city = request.args.get('city')
-            district = request.args.get('district')
+            district = request.args.getlist('district')  # 使用getlist获取多个district参数
             min_price = request.args.get('min_price', type=float)
             max_price = request.args.get('max_price', type=float)
             min_area = request.args.get('min_area', type=float)
@@ -347,6 +347,14 @@ def get_algorithms():
             'full_name': 'Elimination and Choice Translating Reality',
             'features': ['优势关系明确', '阈值判断', '处理不可比方案'],
             'best_for': '明确优劣关系且允许部分不可比'
+        },
+        {
+            'id': 'PARETO', 
+            'name': 'PARETO', 
+            'description': '帕累托最优解算法',
+            'full_name': 'Pareto Optimal Solution',
+            'features': ['多目标优化', '非支配解集', '权衡分析'],
+            'best_for': '多目标决策和权衡分析'
         }
     ]
     
@@ -362,7 +370,7 @@ def compare_algorithms():
         data = request.get_json()
         user_preferences = data.get('preferences', {})
         filters = data.get('filters', {})
-        algorithms_to_compare = data.get('algorithms', ['TOPSIS', 'AHP', 'ELECTRE'])
+        algorithms_to_compare = data.get('algorithms', ['TOPSIS', 'AHP', 'ELECTRE', 'PARETO'])
         n_recommendations = data.get('n_recommendations', 5)
         
         # 获取所有算法的推荐结果

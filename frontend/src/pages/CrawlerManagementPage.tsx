@@ -198,33 +198,33 @@ const CrawlerManagementPage: React.FC = () => {
       },
     },
     {
-      title: '状态',
+      title: t('crawlerManagementPage.status'),
       dataIndex: 'enabled',
       key: 'enabled',
       render: (enabled: boolean) => (
         <Tag color={enabled ? 'success' : 'default'}>
-          {enabled ? '启用' : '禁用'}
+          {enabled ? t('common.enabled') : t('common.disabled')}
         </Tag>
       ),
     },
     {
-      title: '上次运行',
+      title: t('crawlerManagementPage.lastRun'),
       dataIndex: 'last_run',
       key: 'last_run',
       render: (lastRun: string | null) => (
-        lastRun ? new Date(lastRun).toLocaleString() : '从未运行'
+        lastRun ? new Date(lastRun).toLocaleString() : t('crawlerManagementPage.neverRun')
       ),
     },
     {
-      title: '下次运行',
+      title: t('crawlerManagementPage.nextRun'),
       dataIndex: 'next_run',
       key: 'next_run',
       render: (nextRun: string | null) => (
-        nextRun ? new Date(nextRun).toLocaleString() : '未知'
+        nextRun ? new Date(nextRun).toLocaleString() : t('crawlerManagementPage.unknown')
       ),
     },
     {
-      title: '操作',
+      title: t('common.actions'),
       key: 'action',
       render: (_, record: any) => (
         <Space>
@@ -236,14 +236,14 @@ const CrawlerManagementPage: React.FC = () => {
               setStartModalVisible(true);
             }}
           >
-            手动启动
+            {t('crawlerManagementPage.manualStart')}
           </Button>
           <Button
             size="small"
             icon={<SettingOutlined />}
             onClick={() => setConfigModalVisible(true)}
           >
-            配置
+            {t('crawlerManagementPage.config')}
           </Button>
         </Space>
       ),
@@ -253,7 +253,7 @@ const CrawlerManagementPage: React.FC = () => {
   // 重复房源列定义
   const duplicateColumns = [
     {
-      title: '组ID',
+      title: t('crawlerManagementPage.groupId'),
       dataIndex: 'group_id',
       key: 'group_id',
       width: 120,
@@ -264,7 +264,7 @@ const CrawlerManagementPage: React.FC = () => {
       ),
     },
     {
-      title: '房源数量',
+      title: t('crawlerManagementPage.houseCount'),
       dataIndex: 'count',
       key: 'count',
       width: 100,
@@ -273,7 +273,7 @@ const CrawlerManagementPage: React.FC = () => {
       ),
     },
     {
-      title: '价格范围',
+      title: t('crawlerManagementPage.priceRange'),
       key: 'price_range',
       width: 150,
       render: (_, record: DuplicateGroup) => (
@@ -427,7 +427,7 @@ const CrawlerManagementPage: React.FC = () => {
       </Card>
 
       {/* 爬虫状态 */}
-      <Card title="爬虫状态" style={{ marginBottom: 24 }}>
+      <Card title={t('crawlerManagementPage.crawlerStatus')} style={{ marginBottom: 24 }}>
         <Table
           columns={crawlerColumns}
           dataSource={Object.entries(crawlerStatus?.crawlers || {}).map(([name, config]) => ({
@@ -441,10 +441,10 @@ const CrawlerManagementPage: React.FC = () => {
       </Card>
 
       {/* 重复房源 */}
-      <Card title="重复房源管理">
+      <Card title={t('crawlerManagementPage.duplicateHouseManagement')}>
         <Alert
-          message="重复房源说明"
-          description="系统自动识别来自不同数据源的相同房源，价格低的来源会显示在前。您可以查看对比信息并选择合并或保留。"
+          message={t('crawlerManagementPage.duplicateHouseDescription')}
+          description={t('crawlerManagementPage.duplicateHouseDescriptionText')}
           type="info"
           showIcon
           style={{ marginBottom: 16 }}

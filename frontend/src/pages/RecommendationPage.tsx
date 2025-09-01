@@ -10,23 +10,15 @@ import {
   Typography, 
   Table, 
   Tag, 
-  Space,
-  Divider,
-  message,
-  Spin,
   Checkbox,
   InputNumber,
   Tabs,
   Badge,
-  Tooltip,
   Alert
 } from 'antd';
 import { 
   HeartOutlined, 
   TrophyOutlined, 
-  StarOutlined, 
-  EnvironmentOutlined,
-  DatabaseOutlined,
   CloudDownloadOutlined,
   EditOutlined,
   HeartFilled,
@@ -34,15 +26,13 @@ import {
   ReloadOutlined,
   SettingOutlined,
   ThunderboltOutlined,
-  InfoCircleOutlined,
-  DownloadOutlined,
-  BarChartOutlined
+  InfoCircleOutlined
 } from '@ant-design/icons';
 import { useTranslation } from 'react-i18next';
 import axios from 'axios';
+import VisualizationCharts from '../components/VisualizationCharts';
 
 const { Title, Paragraph } = Typography;
-const { Option } = Select;
 const { TabPane } = Tabs;
 
 interface House {
@@ -52,26 +42,19 @@ interface House {
   area: number;
   district: string;
   rooms: number;
-  floor?: number; // 楼层
-  house_type?: string; // 房屋种类：住宅、公寓、别墅、平房
-  distance_to_subway?: number; // 距离地铁的距离（米）
+  floor?: number;
+  house_type?: string;
+  distance_to_subway?: number;
   overall_score: number;
   price_score: number;
   area_score: number;
-  floor_score: number; // 楼层评分
-  transportation_score: number; // 交通评分（基于地铁距离）
-  house_type_score: number; // 房屋种类评分
-  source: string; // 数据来源
-  city: string; // 城市
-  // TOPSIS算法相关字段
-  topsis_score?: number;
-  topsis_rank?: number;
-  distance_to_best?: number;
-  distance_to_worst?: number;
-  // Pareto分析相关字段
-  pareto_rank?: number;
-  is_pareto_optimal?: boolean;
-  crowding_distance?: number;
+  floor_score: number;
+  transportation_score: number;
+  house_type_score: number;
+  source: string;
+  city: string;
+  building_type?: string;
+  subway_distance?: number;
   [key: string]: any;
 }
 
@@ -82,59 +65,16 @@ interface CityDistrict {
 
 const RecommendationPage: React.FC = () => {
   const { t } = useTranslation();
-  // 表单实例
   const [form] = Form.useForm();
   const [loading, setLoading] = useState(false);
   const [recommendations, setRecommendations] = useState<House[]>([]);
-  const [paretoFrontier, setParetoFrontier] = useState<House[]>([]);
-  const [selectedAlgorithm, setSelectedAlgorithm] = useState('TOPSIS');
-  
-  // 添加CSS样式
-  useEffect(() => {
-    const style = document.createElement('style');
-    style.textContent = `
-      .top-three-row {
-        background: linear-gradient(135deg, #fff7e6 0%, #fff2e8 100%) !important;
-        border-left: 4px solid #fa8c16 !important;
-      }
-      .top-three-row:hover {
-        background: linear-gradient(135deg, #fff2e8 0%, #fff0f6 100%) !important;
-      }
-      .top-ten-row {
-        background: linear-gradient(135deg, #f0f9ff 0%, #f6ffed 100%) !important;
-        border-left: 4px solid #52c41a !important;
-      }
-      .top-ten-row:hover {
-        background: linear-gradient(135deg, #f6ffed 0%, #f0f9ff 100%) !important;
-      }
-      .normal-row {
-        border-left: 4px solid #d9d9d9 !important;
-      }
-      .normal-row:hover {
-        background: #fafafa !important;
-      }
-    `;
-    document.head.appendChild(style);
-    
-    return () => {
-      document.head.removeChild(style);
-    };
-  }, []);
-  
-  // 新增状态
   const [cities, setCities] = useState<string[]>([]);
   const [districts, setDistricts] = useState<string[]>([]);
-  const [dataSources, setDataSources] = useState<string[]>([]);
-  const [favoriteHouses, setFavoriteHouses] = useState<House[]>([]);
   const [availableHouses, setAvailableHouses] = useState<House[]>([]);
   const [selectedHouses, setSelectedHouses] = useState<number[]>([]);
   const [activeTab, setActiveTab] = useState('recommendation');
-  
-  // 算法对比相关状态
-  const [showAlgorithmComparison, setShowAlgorithmComparison] = useState(false);
-  const [algorithmComparisonLoading, setAlgorithmComparisonLoading] = useState(false);
-  const [algorithmComparisonResult, setAlgorithmComparisonResult] = useState<any>(null);
-
+  const [weightUpdateTrigger, setWeightUpdateTrigger] = useState(0);
+  const [algorithmComparison, setAlgorithmComparison] = useState<any>(null);
   // 筛选条件状态
   const [filterConditions, setFilterConditions] = useState({
     city: '',
@@ -146,34 +86,7 @@ const RecommendationPage: React.FC = () => {
     max_area: null
   });
 
-  // 更新筛选条件状态
-  const updateFilterConditions = () => {
-    const formValues = form.getFieldsValue();
-    setFilterConditions({
-      city: formValues.city || '',
-      district: formValues.district || [],
-      data_sources: formValues.data_sources || [],
-      min_price: formValues.min_price || null,
-      max_price: formValues.max_price || null,
-      min_area: formValues.min_area || null,
-      max_area: formValues.max_area || null
-    });
-  };
-
-  // 表单值变化处理
-  const handleFormValuesChange = (changedValues: any, allValues: any) => {
-    setFilterConditions({
-      city: allValues.city || '',
-      district: allValues.district || [],
-      data_sources: allValues.data_sources || [],
-      min_price: allValues.min_price || null,
-      max_price: allValues.max_price || null,
-      min_area: allValues.min_area || null,
-      max_area: allValues.max_area || null
-    });
-  };
-
-  // 默认权重 - 五项指标权重分配
+  // 默认权重
   const defaultWeights = {
     price: 0.25,
     area: 0.25,
@@ -182,141 +95,310 @@ const RecommendationPage: React.FC = () => {
     house_type: 0.1
   };
 
+  // 用户偏好设置
+  const userPreferenceDefaults = {
+    price: 5000,           // 期望价格（元/月）
+    area: 80,              // 期望面积（平方米）
+    floor: 8,              // 期望楼层
+    transportation: 500,    // 期望地铁距离（米）
+    house_type: '住宅'      // 期望房屋类型
+  };
+
+  const [userPreferences, setUserPreferences] = useState(userPreferenceDefaults);
+
+  // 算法选项
+  const algorithmOptions = [
+    { value: 'TOPSIS', label: 'TOPSIS算法', description: '逼近理想解排序法' },
+    { value: 'AHP', label: 'AHP算法', description: '层次分析法' },
+    { value: 'ELECTRE', label: 'ELECTRE算法', description: '消除和选择转换算法' },
+    { value: 'PARETO', label: 'Pareto算法', description: '帕累托最优解算法' }
+  ];
+  
+  // 调试日志
+  console.log('算法选项已定义:', algorithmOptions);
+  console.log('算法选项数量:', algorithmOptions.length);
+
+  // 城市区域映射
+  const cityDistrictMapping: CityDistrict[] = [
+    { city: '北京', districts: ['朝阳区', '海淀区', '西城区', '东城区', '丰台区', '石景山区', '门头沟区', '房山区', '通州区', '顺义区', '昌平区', '大兴区', '怀柔区', '平谷区', '密云区', '延庆区'] },
+    { city: '上海', districts: ['黄浦区', '徐汇区', '长宁区', '静安区', '普陀区', '虹口区', '杨浦区', '闵行区', '宝山区', '嘉定区', '浦东新区', '金山区', '松江区', '青浦区', '奉贤区', '崇明区'] },
+    { city: '广州', districts: ['荔湾区', '越秀区', '海珠区', '天河区', '白云区', '黄埔区', '番禺区', '花都区', '南沙区', '从化区', '增城区'] },
+    { city: '深圳', districts: ['罗湖区', '福田区', '南山区', '宝安区', '龙岗区', '盐田区', '龙华区', '坪山区', '光明区'] }
+  ];
+
+  // 数据源选项
+  const dataSourceOptions = [
+    { value: 'mock', label: '模拟数据' },
+    { value: 'beike', label: '贝壳找房' },
+    { value: 'lianjia', label: '链家' }
+  ];
+
+  // 房屋类型选项
+  const houseTypeOptions = [
+    { value: '住宅', label: t('recommendationPage.residential') },
+    { value: '公寓', label: t('recommendationPage.apartment') },
+    { value: '别墅', label: t('recommendationPage.villa') },
+    { value: '平房', label: t('recommendationPage.bungalow') },
+    { value: '其他', label: t('recommendationPage.other') }
+  ];
+
+  // 添加CSS样式
+  useEffect(() => {
+    const style = document.createElement('style');
+    style.textContent = `
+      .top-three-row {
+        background: linear-gradient(135deg, #fff7e6 0%, #fff2e8 100%) !important;
+        border-left: 4px solid #fa8c16 !important;
+      }
+      .top-ten-row {
+        background: linear-gradient(135deg, #f0f9ff 0%, #f6ffed 100%) !important;
+        border-left: 4px solid #52c41a !important;
+      }
+      .normal-row {
+        border-left: 4px solid #d9d9d9 !important;
+      }
+      .selected-row {
+        background: linear-gradient(135deg, #f6ffed 0%, #e6f7ff 100%) !important;
+        border-left: 4px solid #52c41a !important;
+        box-shadow: 0 2px 8px rgba(82, 196, 26, 0.2) !important;
+      }
+    `;
+    document.head.appendChild(style);
+    return () => {
+      document.head.removeChild(style);
+    };
+  }, []);
+
   // 初始化表单值
   useEffect(() => {
     form.setFieldsValue({
       algorithm: 'TOPSIS',
       n_recommendations: 10,
-      weights: defaultWeights,
-      // 用户喜好设置
-      expected_price: 5000, // 心理预期价格
-      expected_area: 80, // 最佳面积
-      expected_floor: 6, // 最佳楼层
-      expected_house_type: '住宅', // 预期房屋种类
-      city: '北京',
-      district: [],
-      data_sources: ['crawler', 'database', 'mock'],
-      min_price: undefined,
-      max_price: undefined,
-      min_area: undefined,
-      max_area: undefined
+      weights: defaultWeights
     });
-  }, [form]);
+  }, [form, defaultWeights]);
 
-  const algorithms = [
-    { value: 'TOPSIS', label: 'TOPSIS', description: '逼近理想解排序法' },
-    { value: 'AHP', label: 'AHP', description: '层次分析法' },
-    { value: 'ELECTRE', label: 'ELECTRE', description: '消除和选择转换算法' },
-  ];
+  // 初始化偏好设置
+  useEffect(() => {
+    setUserPreferences(userPreferenceDefaults);
+  }, []);
 
-  // 城市区域映射
-  const cityDistrictMapping: CityDistrict[] = [
-    {
-      city: '北京',
-      districts: ['朝阳区', '海淀区', '西城区', '东城区', '丰台区', '石景山区', '昌平区', '大兴区', '通州区', '顺义区', '房山区', '门头沟区', '怀柔区', '平谷区', '密云区', '延庆区']
-    },
-    {
-      city: '上海',
-      districts: ['黄浦区', '徐汇区', '长宁区', '静安区', '普陀区', '虹口区', '杨浦区', '闵行区', '宝山区', '嘉定区', '浦东新区', '金山区', '松江区', '青浦区', '奉贤区', '崇明区']
-    },
-    {
-      city: '广州',
-      districts: ['越秀区', '海珠区', '荔湾区', '天河区', '白云区', '黄埔区', '番禺区', '花都区', '南沙区', '从化区', '增城区']
-    },
-    {
-      city: '深圳',
-      districts: ['福田区', '罗湖区', '南山区', '宝安区', '龙岗区', '盐田区', '龙华区', '坪山区', '光明区']
-    }
-  ];
-
-      // 数据源选项
-    const dataSourceOptions = [
-      { value: 'crawler', label: '爬虫数据', icon: <CloudDownloadOutlined />, description: '从贝壳、链家等平台爬取的最新房源' },
-      { value: 'database', label: '数据库', icon: <DatabaseOutlined />, description: '历史积累的房源数据' },
-      { value: 'manual', label: '手动输入', icon: <EditOutlined />, description: '用户手动添加的房源信息' },
-      { value: 'mock', label: '模拟数据', icon: <CloudDownloadOutlined />, description: '系统生成的模拟房源数据' },
-    { value: 'favorite', label: '收藏房源', icon: <HeartFilled />, description: '用户收藏的房源' }
-  ];
-
-  // 获取当前城市对应的城区列表
-  const getCurrentDistricts = (city: string) => {
-    const cityData = cityDistrictMapping.find(item => item.city === city);
-    return cityData ? cityData.districts : [];
+  // 获取当前选择的算法
+  const getCurrentAlgorithm = () => {
+    return form.getFieldValue('algorithm') || 'TOPSIS';
   };
 
-  // 获取指定城市下的所有区域
-  const getDistrictsByCity = (city: string) => {
+  // 初始化数据
+  useEffect(() => {
+    initializeData();
+  }, []);
+
+  const initializeData = async () => {
+    try {
+      const cityList = cityDistrictMapping.map(item => item.city);
+      setCities(cityList);
+
+      const defaultCity = '北京';
+      const defaultDistricts = getCurrentDistricts(defaultCity);
+      setDistricts(defaultDistricts);
+
+      await fetchAvailableHouses();
+    } catch (error) {
+      console.error('初始化数据失败:', error);
+    }
+  };
+
+  // 获取当前城市的区域列表
+  const getCurrentDistricts = (city: string): string[] => {
     const cityData = cityDistrictMapping.find(item => item.city === city);
     return cityData ? cityData.districts : [];
   };
 
   // 城市选择变化处理
-  const handleCityChange = (city: string) => {
-    console.log('城市选择变化:', city);
-    form.setFieldsValue({ city, district: [] });
-    setDistricts(getDistrictsByCity(city));
-    
-    // 更新筛选条件状态
-    setFilterConditions(prev => ({
-      ...prev,
-      city: city || '',
-      district: []
-    }));
-    
-    // 清空已选择的房源
-    setSelectedHouses([]);
-    
-    if (city) {
-      message.success(`City selected: ${city}`);
-    } else {
-      message.info('City selection cleared');
-    }
+  const handleCityChange = (value: string) => {
+    const districts = getCurrentDistricts(value);
+    setDistricts(districts);
+    form.setFieldsValue({ district: [] });
+    setFilterConditions(prev => ({ ...prev, city: value, district: [] }));
   };
 
   // 区域选择变化处理
-  const handleDistrictChange = (districts: string[]) => {
-    console.log('区域选择变化:', districts);
-    form.setFieldsValue({ district: districts });
-    
-    // 更新筛选条件状态
-    setFilterConditions(prev => ({
-      ...prev,
-      district: districts || []
-    }));
-    
-    setSelectedHouses(prev => [...prev]); // 强制重新渲染
-    if (districts && districts.length > 0) {
-      message.success(`Selected ${districts.length} districts: ${districts.join(', ')}`);
-    } else {
-      message.info('District selection cleared');
-    }
-  };
-
-  // 获取当前区域选择值
-  const getCurrentDistrictValue = () => {
-    const value = form.getFieldValue('district');
-    return Array.isArray(value) ? value : [];
+  const handleDistrictChange = (value: string[]) => {
+    setFilterConditions(prev => ({ ...prev, district: value }));
   };
 
   // 数据源选择变化处理
-  const handleDataSourceChange = (sources: string[]) => {
-    console.log('数据源选择变化:', sources);
-    form.setFieldsValue({ data_sources: sources });
-    
-    // 更新筛选条件状态
-    setFilterConditions(prev => ({
-      ...prev,
-      data_sources: sources || []
-    }));
-    
-    if (sources.length > 0) {
-      message.success(`Selected ${sources.length} data sources`);
-    } else {
-      message.info('Data source selection cleared');
+  const handleDataSourceChange = (value: string[]) => {
+    setFilterConditions(prev => ({ ...prev, data_sources: value }));
+  };
+
+  // 获取可用房源
+  const fetchAvailableHouses = async () => {
+    try {
+      const response = await axios.get('/api/houses?per_page=1000&page=1');
+      if (response.data.success) {
+        setAvailableHouses(response.data.data.houses);
+      }
+    } catch (error) {
+      console.error('获取房源失败:', error);
     }
   };
 
-  // 选择/取消选择房源
+  // 获取筛选后的房源
+  const getFilteredAvailableHouses = () => {
+    let filtered = availableHouses;
+
+    if (filterConditions.city) {
+      filtered = filtered.filter(house => house.city === filterConditions.city);
+    }
+
+    if (filterConditions.district && filterConditions.district.length > 0) {
+      filtered = filtered.filter(house => filterConditions.district.includes(house.district));
+    }
+
+    if (filterConditions.min_price) {
+      filtered = filtered.filter(house => house.price >= filterConditions.min_price);
+    }
+
+    if (filterConditions.max_price) {
+      filtered = filtered.filter(house => house.price <= filterConditions.max_price);
+    }
+
+    if (filterConditions.min_area) {
+      filtered = filtered.filter(house => house.area >= filterConditions.min_area);
+    }
+
+    if (filterConditions.max_area) {
+      filtered = filtered.filter(house => house.area <= filterConditions.max_area);
+    }
+
+    return filtered;
+  };
+
+  // 计算房源评分
+  const calculateHouseScore = (house: House, weights: any, algorithm: string = 'TOPSIS') => {
+    const price = Number(house.price) || 0;
+    const area = Number(house.area) || 0;
+    const floor = Number(house.floor) || 0;
+    const subwayDistance = Number(house.subway_distance) || 0;
+
+    // 价格评分（基于用户偏好：价格越接近偏好分数越高，价格低比价格高分数高）
+    const priceDiff = Math.abs(price - userPreferences.price);
+    const priceScore = price > 0 ? 
+      Math.max(0, 1 - priceDiff / userPreferences.price) * (price <= userPreferences.price ? 1.2 : 1) : 0.5;
+
+    // 面积评分（基于用户偏好：面积越接近偏好分数越高，面积大比面积小分数高）
+    const areaDiff = Math.abs(area - userPreferences.area);
+    const areaScore = area > 0 ? 
+      Math.max(0, 1 - areaDiff / userPreferences.area) * (area >= userPreferences.area ? 1.2 : 1) : 0.5;
+
+    // 楼层评分（基于用户偏好：楼层越接近偏好分数越高，高低无影响）
+    const floorDiff = Math.abs(floor - userPreferences.floor);
+    const floorScore = floor > 0 ? Math.max(0, 1 - floorDiff / 20) : 0.5;
+
+    // 交通评分（基于用户偏好：距离地铁越近分数越高）
+    const transportationScore = subwayDistance > 0 ? 
+      Math.max(0, 1 - Math.abs(subwayDistance - userPreferences.transportation) / 2000) : 0.5;
+
+    // 房屋类型评分（基于用户偏好：符合偏好得高分，其他类型得低分）
+    const houseTypeScore = house.house_type === userPreferences.house_type ? 1 : 0.6;
+
+    let finalScore = 0;
+    let algorithmScore = 0;
+
+    // 计算TOPSIS评分的辅助函数
+    const calculateTOPSIS = () => {
+      const idealBest = [1, 1, 1, 1, 1]; // 理想最优解
+      const idealWorst = [0, 0, 0, 0, 0]; // 理想最劣解
+      const currentValues = [priceScore, areaScore, floorScore, transportationScore, houseTypeScore];
+      
+      // 计算到理想最优解的距离
+      const distanceToBest = Math.sqrt(
+        currentValues.reduce((sum, val, i) => sum + Math.pow(val - idealBest[i], 2), 0)
+      );
+      
+      // 计算到理想最劣解的距离
+      const distanceToWorst = Math.sqrt(
+        currentValues.reduce((sum, val, i) => sum + Math.pow(val - idealWorst[i], 2), 0)
+      );
+      
+      // TOPSIS评分
+      return distanceToWorst / (distanceToBest + distanceToWorst);
+    };
+
+    switch (algorithm) {
+      case 'TOPSIS':
+        algorithmScore = calculateTOPSIS();
+        finalScore = algorithmScore;
+        break;
+
+      case 'AHP':
+        // AHP算法（简化版本）
+        const criteriaWeights = [weights.price, weights.area, weights.floor, weights.transportation, weights.house_type];
+        const normalizedWeights = criteriaWeights.map(w => w / criteriaWeights.reduce((sum, weight) => sum + weight, 0));
+        
+        algorithmScore = 
+          priceScore * normalizedWeights[0] +
+          areaScore * normalizedWeights[1] +
+          floorScore * normalizedWeights[2] +
+          transportationScore * normalizedWeights[3] +
+          houseTypeScore * normalizedWeights[4];
+        finalScore = algorithmScore;
+        break;
+
+      case 'ELECTRE':
+        // ELECTRE算法（简化版本）
+        const currentValues = [priceScore, areaScore, floorScore, transportationScore, houseTypeScore];
+        const concordance = currentValues.reduce((sum, val, i) => {
+          const weight = [weights.price, weights.area, weights.floor, weights.transportation, weights.house_type][i];
+          return sum + (val >= 0.5 ? weight : 0);
+        }, 0);
+        
+        const discordance = currentValues.reduce((sum, val, i) => {
+          const weight = [weights.price, weights.area, weights.floor, weights.transportation, weights.house_type][i];
+          return sum + (val < 0.5 ? weight : 0);
+        }, 0);
+        
+        algorithmScore = concordance / (concordance + discordance);
+        finalScore = algorithmScore;
+        break;
+
+      case 'PARETO':
+        // Pareto算法（简化版本）
+        const paretoScore = [priceScore, areaScore, floorScore, transportationScore, houseTypeScore].reduce((sum, val) => sum + val, 0) / 5;
+        algorithmScore = paretoScore;
+        finalScore = paretoScore;
+        break;
+
+      default:
+        // 默认使用TOPSIS算法
+        algorithmScore = calculateTOPSIS();
+        finalScore = algorithmScore;
+    }
+
+    return {
+      weightedScore: finalScore,
+      algorithmScore: algorithmScore,
+      algorithm: algorithm,
+      detailedScores: {
+        price: { score: priceScore, contribution: priceScore * weights.price },
+        area: { score: areaScore, contribution: areaScore * weights.area },
+        floor: { score: floorScore, contribution: floorScore * weights.floor },
+        transportation: { score: transportationScore, contribution: transportationScore * weights.transportation },
+        house_type: { score: houseTypeScore, contribution: houseTypeScore * weights.house_type }
+      }
+    };
+  };
+
+  // 获取房源评分
+  const getHouseScore = (house: House) => {
+    const formValues = form.getFieldsValue();
+    const weights = formValues.weights || defaultWeights;
+    const algorithm = getCurrentAlgorithm();
+    return calculateHouseScore(house, weights, algorithm);
+  };
+
+  // 房源选择处理
   const handleHouseSelection = (houseId: number, checked: boolean) => {
     if (checked) {
       setSelectedHouses(prev => [...prev, houseId]);
@@ -325,522 +407,165 @@ const RecommendationPage: React.FC = () => {
     }
   };
 
-  // 全选/取消全选
+  // 全选处理
   const handleSelectAll = (checked: boolean) => {
+    const filteredHouses = getFilteredAvailableHouses();
     if (checked) {
-      const allIds = availableHouses.map(house => house.id);
-      setSelectedHouses(allIds);
+      setSelectedHouses(filteredHouses.map(house => house.id));
     } else {
       setSelectedHouses([]);
     }
   };
 
-  // 权重自动调整函数
-  const normalizeWeights = (weights: any) => {
-    const weightSum = weights.price + weights.area + weights.floor + 
-                     weights.transportation + weights.house_type;
-    
-    if (weightSum > 100) {
-      // 按比例缩小到总和为100%
-      const scale = 100 / weightSum;
-      return {
-        price: Math.round(weights.price * scale * 100) / 100,
-        area: Math.round(weights.area * scale * 100) / 100,
-        floor: Math.round(weights.floor * scale * 100) / 100,
-        transportation: Math.round(weights.transportation * scale * 100) / 100,
-        house_type: Math.round(weights.house_type * scale * 100) / 100,
-      };
-    }
-    return weights;
-  };
-
-  // 权重变化处理函数
+  // 权重变化处理
   const handleWeightChange = (field: string, value: number) => {
-    const currentValues = form.getFieldsValue();
-    const newValues = { ...currentValues, [field]: value };
-    
-    // 检查是否需要自动调整
-    const weightSum = newValues.price + newValues.area + newValues.floor + 
-                     newValues.transportation + newValues.house_type;
-    
-    if (weightSum > 100) {
-      const normalizedWeights = normalizeWeights(newValues);
-      
-      // 更新表单值
-      form.setFieldsValue(normalizedWeights);
-      
-      // 显示调整提示
-      message.info(`Total weight exceeds 100%, automatically adjusted to: Price ${normalizedWeights.price}%, Area ${normalizedWeights.area}%, Floor ${normalizedWeights.floor}%, Transportation ${normalizedWeights.transportation}%, House Type ${normalizedWeights.house_type}%`);
-    }
+    const currentWeights = form.getFieldValue('weights') || defaultWeights;
+    const newWeights = { ...currentWeights, [field]: value };
+    form.setFieldsValue({ weights: newWeights });
+    setWeightUpdateTrigger(prev => prev + 1);
   };
 
-  // 防抖的权重变化处理函数
-  const debouncedWeightChange = (() => {
-    let timeoutId: NodeJS.Timeout;
-    return (field: string, value: number) => {
-      clearTimeout(timeoutId);
-      timeoutId = setTimeout(() => {
-        handleWeightChange(field, value);
-      }, 300); // 300ms防抖
-    };
-  })();
+  // 偏好设置变化处理
+  const handlePreferenceChange = (field: string, value: any) => {
+    const newPreferences = { ...userPreferences, [field]: value };
+    setUserPreferences(newPreferences);
+    setWeightUpdateTrigger(prev => prev + 1);
+  };
 
-  // 提交推荐请求
-  const handleSubmit = async (values: any) => {
+  // 算法比较函数
+  const handleCompareAlgorithms = async () => {
     if (selectedHouses.length === 0) {
-      message.error('Please select houses first!');
+      alert(t('recommendationPage.pleaseSelectHouses'));
       return;
     }
 
     setLoading(true);
     try {
-      // 构建请求数据
-             const requestData = {
-         preferences: {
-           weights: values.weights,
-           // 用户喜好设置
-           expected_price: values.expected_price,
-           expected_area: values.expected_area,
-           expected_floor: values.expected_floor,
-           expected_house_type: values.expected_house_type
-         },
-         algorithm: values.algorithm,
-         n_recommendations: values.n_recommendations,
-         filters: {
-           city: values.city,
-           district: values.district,
-           data_sources: values.data_sources,
-           selected_house_ids: selectedHouses,
-           price_range: {
-             min: values.min_price,
-             max: values.max_price
-           },
-           area_range: {
-             min: values.min_area,
-             max: values.max_area
-           }
-         }
-       };
+      const formValues = form.getFieldsValue();
+      const weights = formValues.weights || defaultWeights;
+      
+      // 准备API请求数据
+      const requestData = {
+        preferences: {
+          weights: weights
+        },
+        algorithms: ['TOPSIS', 'AHP', 'ELECTRE', 'PARETO'],
+        n_recommendations: 5,
+        filters: {
+          selected_house_ids: selectedHouses,
+          city: filterConditions.city,
+          district: filterConditions.district,
+          data_sources: filterConditions.data_sources,
+          price_range: {
+            min: filterConditions.min_price,
+            max: filterConditions.max_price
+          },
+          area_range: {
+            min: filterConditions.min_area,
+            max: filterConditions.max_area
+          }
+        }
+      };
 
-      console.log('推荐请求数据:', requestData);
-
-      const response = await axios.post('/api/recommendations', requestData);
+      console.log('发送算法比较请求:', requestData);
+      
+      // 调用后端API
+      const response = await axios.post('/api/algorithms/compare', requestData);
       
       if (response.data.success) {
-        const recommendations = response.data.data.recommendations;
+        const result = response.data.data;
+        console.log('算法比较结果:', result);
         
-        // 数据处理：确保所有必需字段都存在，并根据算法设置正确的评分字段
-        const processedRecommendations = recommendations.map((rec: any, index: number) => {
-          const processed = {
-            ...rec,
-            // 确保排名字段存在
-            topsis_rank: rec.topsis_rank || rec.ahp_rank || rec.electre_rank || index + 1,
-            // 根据算法设置综合评分字段
-            overall_score: (() => {
-              if (values.algorithm === 'TOPSIS') {
-                return rec.overall_score || rec.topsis_score || 0;
-              } else if (values.algorithm === 'AHP') {
-                return rec.overall_score || rec.ahp_score || 0;
-              } else if (values.algorithm === 'ELECTRE') {
-                return rec.overall_score || rec.electre_score || 0;
-              }
-              return rec.overall_score || 0;
-            })(),
-            // 确保房间数字段存在
-            rooms: rec.rooms || 1,
-            // 确保城市和区域字段存在
-            city: rec.city || '未知城市',
-            district: rec.district || '未知区域',
-            // 确保价格和面积字段存在
-            price: rec.price || 0,
-            area: rec.area || 0,
-            // 确保来源字段存在
-            source: rec.source || '未知来源'
-          };
-          
-          // 根据算法设置算法特定的评分字段
-          if (values.algorithm === 'TOPSIS') {
-            processed.topsis_score = rec.topsis_score || 0;
-          } else if (values.algorithm === 'AHP') {
-            processed.ahp_score = rec.ahp_score || 0;
-          } else if (values.algorithm === 'ELECTRE') {
-            processed.electre_score = rec.electre_score || 0;
-          }
-          
-          return processed;
-        });
-        
-        console.log('处理后的推荐数据:', processedRecommendations);
-        
-        // 更新推荐结果状态
-        setRecommendations(processedRecommendations);
-        
-        // 显示成功消息
-        message.success(`Recommendation successful! Got ${processedRecommendations.length} recommendations`);
-        
-        // 切换到推荐结果页面
-        setActiveTab('results');
-        
-        // 强制重新渲染
-        setTimeout(() => {
-          setActiveTab('results');
-        }, 100);
-        
+        setAlgorithmComparison(result);
+        setActiveTab('comparison');
       } else {
-        message.error(response.data.error || 'Recommendation failed');
+        alert(`${t('recommendationPage.algorithmComparisonFailed')}: ${response.data.error}`);
       }
+        
     } catch (error: any) {
-      console.error('推荐请求失败:', error);
-      
-      // 更详细的错误处理
+      console.error('算法比较失败:', error);
       if (error.response) {
-        // 服务器响应了错误状态码
-        const errorMessage = error.response.data?.error || `服务器错误: ${error.response.status}`;
-        message.error(errorMessage);
-      } else if (error.request) {
-        // 请求已发出但没有收到响应
-        message.error('网络连接失败，请检查网络设置');
+        alert(`${t('recommendationPage.algorithmComparisonFailed')}: ${error.response.data.error || error.message}`);
       } else {
-        // 其他错误
-        message.error(`推荐请求失败: ${error.message}`);
+        alert(`${t('recommendationPage.algorithmComparisonFailed')}: ${error.message}`);
       }
     } finally {
       setLoading(false);
     }
   };
 
-  // 算法对比处理函数
-  const handleAlgorithmComparison = async () => {
+  // 推荐处理函数
+  const handleSubmit = async () => {
     if (selectedHouses.length === 0) {
-      message.error('Please select houses first!');
+      alert(t('recommendationPage.pleaseSelectHouses'));
       return;
     }
 
-    setAlgorithmComparisonLoading(true);
+    setLoading(true);
     try {
-      const values = form.getFieldsValue();
+      const formValues = form.getFieldsValue();
+      const weights = formValues.weights || defaultWeights;
+      const algorithm = getCurrentAlgorithm();
       
-             const requestData = {
-         preferences: {
-           weights: values.weights,
-           // 用户喜好设置
-           expected_price: values.expected_price,
-           expected_area: values.expected_area,
-           expected_floor: values.expected_floor,
-           expected_house_type: values.expected_house_type
-         },
-         algorithms: ['TOPSIS', 'AHP', 'ELECTRE'],
-         n_recommendations: values.n_recommendations || 5,
-         filters: {
-           city: values.city,
-           district: values.district,
-           data_sources: values.data_sources,
-           selected_house_ids: selectedHouses,
-           price_range: {
-             min: values.min_price,
-             max: values.max_price
-           },
-           area_range: {
-             min: values.min_area,
-             max: values.max_area
-           }
-         }
-       };
+      // 准备API请求数据
+      const requestData = {
+        preferences: {
+          weights: weights
+        },
+        algorithm: algorithm,
+        n_recommendations: formValues.n_recommendations || 10,
+        filters: {
+          selected_house_ids: selectedHouses,
+          city: filterConditions.city,
+          district: filterConditions.district,
+          data_sources: filterConditions.data_sources,
+          price_range: {
+            min: filterConditions.min_price,
+            max: filterConditions.max_price
+          },
+          area_range: {
+            min: filterConditions.min_area,
+            max: filterConditions.max_area
+          }
+        }
+      };
 
-      console.log('算法对比请求数据:', requestData);
-
-      const response = await axios.post('/api/algorithms/compare', requestData);
+      console.log('发送推荐请求:', requestData);
+      
+      // 调用后端API
+      const response = await axios.post('/api/recommendations', requestData);
       
       if (response.data.success) {
-        setAlgorithmComparisonResult(response.data.data);
-        message.success('算法对比完成！');
+        const result = response.data.data;
+        console.log('推荐结果:', result);
+        
+        // 处理推荐结果
+        const processedRecommendations = result.recommendations.map((house: any, index: number) => ({
+          ...house,
+          rank: index + 1,
+          weighted_rank: index + 1
+        }));
+        
+        // 更新推荐结果状态
+        setRecommendations(processedRecommendations);
+        
+        // 切换到推荐结果页面
+        setActiveTab('results');
       } else {
-        message.error(response.data.error || '算法对比失败');
+        alert(`${t('recommendationPage.recommendationFailed')}: ${response.data.error}`);
       }
+        
     } catch (error: any) {
-      console.error('算法对比失败:', error);
-      
+      console.error('推荐处理失败:', error);
       if (error.response) {
-        const errorMessage = error.response.data?.error || `服务器错误: ${error.response.status}`;
-        message.error(errorMessage);
-      } else if (error.request) {
-        message.error('网络连接失败，请检查网络设置');
+        alert(`${t('recommendationPage.recommendationRequestFailed', { message: error.response.data.error || error.message })}`);
       } else {
-        message.error(`算法对比失败: ${error.message}`);
+        alert(`${t('recommendationPage.recommendationRequestFailed', { message: error.message })}`);
       }
     } finally {
-      setAlgorithmComparisonLoading(false);
+      setLoading(false);
     }
   };
-
-  // 显示计算详情
-  const showCalculationDetails = (record: House) => {
-    const details = record.calculation_details;
-    if (!details) {
-      message.info('暂无详细计算信息');
-      return;
-    }
-
-    // 创建一个模态框显示详细信息
-    const content = (
-      <div>
-        <h4>🔬 算法: {details.algorithm}</h4>
-        
-        {details.score_explanation && (
-          <div style={{ marginBottom: 16 }}>
-            <h5>📊 评分解释:</h5>
-            <pre style={{ 
-              whiteSpace: 'pre-wrap', 
-              fontSize: '12px', 
-              backgroundColor: '#f5f5f5', 
-              padding: '8px', 
-              borderRadius: '4px' 
-            }}>
-              {details.score_explanation}
-            </pre>
-          </div>
-        )}
-
-        {details.normalized_values && (
-          <div style={{ marginBottom: 16 }}>
-            <h5>📈 标准化值:</h5>
-            <Row gutter={8}>
-              {Object.entries(details.normalized_values).map(([key, value]: [string, any]) => (
-                <Col span={12} key={key}>
-                  <div style={{ fontSize: '12px' }}>
-                    {key}: {typeof value === 'number' ? value.toFixed(3) : value}
-                  </div>
-                </Col>
-              ))}
-            </Row>
-          </div>
-        )}
-
-        {details.weighted_values && (
-          <div style={{ marginBottom: 16 }}>
-            <h5>⚖️ 加权值:</h5>
-            <Row gutter={8}>
-              {Object.entries(details.weighted_values).map(([key, value]: [string, any]) => (
-                <Col span={12} key={key}>
-                  <div style={{ fontSize: '12px' }}>
-                    {key}: {typeof value === 'number' ? value.toFixed(3) : value}
-                  </div>
-                </Col>
-              ))}
-            </Row>
-          </div>
-        )}
-      </div>
-    );
-
-    // 使用Ant Design的Modal显示
-    const modal = require('antd').Modal;
-    modal.info({
-      title: `🏠 ${record.title} - 计算详情`,
-      content: content,
-      width: 800,
-      maskClosable: true,
-    });
-  };
-
-  const columns = [
-    {
-      title: '🏆 排名',
-      dataIndex: 'topsis_rank',
-      key: 'rank',
-      width: 80,
-      render: (rank: number) => (
-        <Tag color={rank <= 3 ? '#f50' : rank <= 10 ? '#faad14' : '#52c41a'}>
-          {rank}
-        </Tag>
-      ),
-    },
-    {
-      title: '🏠 房源信息',
-      dataIndex: 'title',
-      key: 'title',
-      render: (title: string, record: House) => (
-        <div>
-          <div style={{ fontWeight: 'bold', fontSize: '14px' }}>{title}</div>
-          <div style={{ color: '#666', fontSize: '12px', marginTop: '4px' }}>
-            📍 {record.city} · {record.district} · {record.rooms}室 · {record.area}㎡
-          </div>
-          <div style={{ color: '#999', fontSize: '11px', marginTop: '2px' }}>
-            🏢 {record.floor || '未知'}层 · 🏠 {record.house_type || '未知'} · 📊 来源: {record.source}
-          </div>
-        </div>
-      ),
-    },
-    {
-      title: '💰 价格',
-      dataIndex: 'price',
-      key: 'price',
-      width: 100,
-      render: (price: number) => (
-        <div style={{ textAlign: 'center' }}>
-          <div style={{ color: '#f50', fontWeight: 'bold', fontSize: '14px' }}>
-            ¥{price.toLocaleString()}
-          </div>
-          <div style={{ fontSize: '11px', color: '#999' }}>元/月</div>
-        </div>
-      ),
-    },
-    {
-      title: '⭐ 综合评分',
-      dataIndex: 'overall_score',
-      key: 'overall_score',
-      width: 120,
-      render: (score: number) => (
-        <div style={{ textAlign: 'center' }}>
-          <div style={{ fontWeight: 'bold', color: '#1890ff', fontSize: '16px' }}>
-            {(score * 100).toFixed(1)}
-          </div>
-          <div style={{ fontSize: '12px', color: '#666' }}>
-            {score >= 0.6 ? '🌟 优秀' : score >= 0.4 ? '✨ 良好' : score >= 0.2 ? '📊 一般' : '⚠️ 较差'}
-          </div>
-        </div>
-      ),
-    },
-    {
-      title: '🎯 算法评分',
-      key: 'algorithm_score',
-      width: 120,
-      render: (record: House) => {
-        const algorithm = form.getFieldValue('algorithm');
-        let score = 0;
-        let scoreType = '';
-        
-        if (algorithm === 'TOPSIS') {
-          score = record.topsis_score || 0;
-          scoreType = 'TOPSIS';
-        } else if (algorithm === 'AHP') {
-          score = record.ahp_score || 0;
-          scoreType = 'AHP';
-        } else if (algorithm === 'ELECTRE') {
-          score = record.electre_score || 0;
-          scoreType = 'ELECTRE';
-        }
-        
-        return (
-          <div style={{ textAlign: 'center' }}>
-            <div style={{ fontWeight: 'bold', color: '#722ed1', fontSize: '16px' }}>
-              {(score * 100).toFixed(1)}
-            </div>
-            <div style={{ fontSize: '12px', color: '#666' }}>
-              {scoreType}
-            </div>
-          </div>
-        );
-      },
-    },
-    {
-      title: '📊 详细评分',
-      key: 'detailed_scores',
-      width: 200,
-      render: (record: House) => (
-        <div style={{ fontSize: '11px' }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '2px' }}>
-            <span>💰 价格:</span>
-            <span style={{ fontWeight: 'bold', color: '#f50' }}>{((record.price_score || 0) * 100).toFixed(1)}</span>
-          </div>
-          <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '2px' }}>
-            <span>📐 面积:</span>
-            <span style={{ fontWeight: 'bold', color: '#52c41a' }}>{((record.area_score || 0) * 100).toFixed(1)}</span>
-          </div>
-          <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '2px' }}>
-            <span>🏢 楼层:</span>
-            <span style={{ fontWeight: 'bold', color: '#1890ff' }}>{((record.floor_score || 0) * 100).toFixed(1)}</span>
-          </div>
-          <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '2px' }}>
-            <span>🚇 交通:</span>
-            <span style={{ fontWeight: 'bold', color: '#722ed1' }}>{((record.transportation_score || 0) * 100).toFixed(1)}</span>
-          </div>
-          <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '4px' }}>
-            <span>🏠 房屋种类:</span>
-            <span style={{ fontWeight: 'bold', color: '#fa8c16' }}>{((record.house_type_score || 0) * 100).toFixed(1)}</span>
-          </div>
-          {record.calculation_details && (
-            <Button 
-              type="link" 
-              size="small"
-              onClick={() => showCalculationDetails(record)}
-              style={{ padding: 0, fontSize: '10px', marginTop: '2px', height: 'auto' }}
-            >
-              🔍 查看详情
-            </Button>
-          )}
-        </div>
-      ),
-    },
-  ];
-
-  const paretoColumns = [
-    {
-      title: 'Pareto排名',
-      dataIndex: 'pareto_rank',
-      key: 'pareto_rank',
-      width: 100,
-      render: (rank: number) => (
-        <Tag color="#722ed1">
-          <TrophyOutlined /> {rank}
-        </Tag>
-      ),
-    },
-    {
-      title: '房源信息',
-      dataIndex: 'title',
-      key: 'title',
-      render: (title: string, record: House) => (
-        <div>
-          <div style={{ fontWeight: 'bold' }}>{title}</div>
-          <div style={{ color: '#666', fontSize: '12px' }}>
-            {record.city} · {record.district} · {record.rooms}室 · {record.area}㎡
-          </div>
-        </div>
-      ),
-    },
-    {
-      title: '价格',
-      dataIndex: 'price',
-      key: 'price',
-      width: 100,
-      render: (price: number) => (
-        <span style={{ color: '#f50', fontWeight: 'bold' }}>
-          ¥{price.toLocaleString()}
-        </span>
-      ),
-    },
-    {
-      title: '综合评分',
-      dataIndex: 'overall_score',
-      key: 'overall_score',
-      width: 120,
-      render: (score: number) => (
-        <div>
-          <div style={{ fontWeight: 'bold', color: '#1890ff' }}>
-            {(score * 100).toFixed(1)}
-          </div>
-          <div style={{ fontSize: '12px', color: '#666' }}>
-            {score >= 0.6 ? '优秀' : score >= 0.4 ? '良好' : score >= 0.2 ? '一般' : '较差'}
-          </div>
-        </div>
-      ),
-    },
-    {
-      title: '详细评分',
-      key: 'detailed_scores',
-      width: 200,
-      render: (record: House) => (
-        <div style={{ fontSize: '12px' }}>
-          <div>价格: {(record.price_score * 100).toFixed(1)}</div>
-          <div>面积: {(record.area_score * 100).toFixed(1)}</div>
-          <div>楼层: {(record.floor_score * 100).toFixed(1)}</div>
-          <div>交通: {(record.transportation_score * 100).toFixed(1)}</div>
-          <div>房屋种类: {(record.house_type_score * 100).toFixed(1)}</div>
-        </div>
-      ),
-    },
-  ];
 
   // 房源选择表格列
   const houseSelectionColumns = [
@@ -865,23 +590,23 @@ const RecommendationPage: React.FC = () => {
       ),
     },
     {
-      title: '房源信息',
+      title: t('recommendationPage.houseInfo'),
       dataIndex: 'title',
       key: 'title',
       render: (title: string, record: House) => (
         <div>
           <div style={{ fontWeight: 'bold' }}>{title}</div>
           <div style={{ color: '#666', fontSize: '12px' }}>
-            {record.city || '未知'} · {record.district} · {record.rooms}室 · {record.area}㎡
+            {record.city || t('common.unknown')} · {record.district} · {record.rooms}{t('common.rooms')} · {record.area}㎡
           </div>
           <div style={{ color: '#999', fontSize: '11px' }}>
-            {record.floor || '未知'}层 · {record.house_type || '未知'} · 来源: {record.source}
+            {record.floor || t('common.unknown')}{t('common.floor')} · {record.house_type || t('common.unknown')} · {t('common.source')}: {record.source}
           </div>
         </div>
       ),
     },
     {
-      title: '价格',
+      title: t('common.price'),
       dataIndex: 'price',
       key: 'price',
       width: 100,
@@ -892,256 +617,89 @@ const RecommendationPage: React.FC = () => {
       ),
     },
     {
-      title: '综合评分',
-      dataIndex: 'overall_score',
-      key: 'overall_score',
-      width: 120,
-      render: (score: number) => (
+      title: t('recommendationPage.realTimeScore'),
+      key: 'realtime_score',
+      width: 180,
+      render: (record: House) => {
+        const score = getHouseScore(record);
+        const currentAlgorithm = getCurrentAlgorithm();
+        const algorithmLabel = algorithmOptions.find(opt => opt.value === currentAlgorithm)?.label;
+        return (
         <div>
-          <div style={{ fontWeight: 'bold', color: '#1890ff' }}>
-            {(score * 100).toFixed(1)}
+            <div style={{ fontWeight: 'bold', color: '#1890ff', fontSize: '14px' }}>
+              {(score.weightedScore * 100).toFixed(1)}
           </div>
-          <div style={{ fontSize: '12px', color: '#666' }}>
-            {score >= 0.6 ? '优秀' : score >= 0.4 ? '良好' : score >= 0.2 ? '一般' : '较差'}
+            <div style={{ fontSize: '11px', color: '#666', marginBottom: '4px' }}>
+              {score.weightedScore >= 0.6 ? `🌟 ${t('recommendationPage.excellent')}` : score.weightedScore >= 0.4 ? `✨ ${t('recommendationPage.good')}` : score.weightedScore >= 0.2 ? `📊 ${t('recommendationPage.average')}` : `⚠️ ${t('recommendationPage.poor')}`}
+          </div>
+            <div style={{ fontSize: '10px', color: '#999', fontStyle: 'italic' }}>
+              {algorithmLabel}
+          </div>
+        </div>
+        );
+      },
+    },
+  ];
+
+  // 推荐结果表格列
+  const columns = [
+    {
+      title: t('recommendationPage.rank'),
+      dataIndex: 'rank',
+      key: 'rank',
+      width: 80,
+      render: (rank: number) => (
+        <Badge count={rank} style={{ backgroundColor: rank <= 3 ? '#fa8c16' : '#52c41a' }} />
+      ),
+    },
+    {
+      title: t('recommendationPage.houseInfo'),
+      dataIndex: 'title',
+      key: 'title',
+      render: (title: string, record: House) => (
+        <div>
+          <div style={{ fontWeight: 'bold' }}>{title}</div>
+          <div style={{ color: '#666', fontSize: '12px' }}>
+            {record.city} · {record.district} · {record.rooms}{t('common.rooms')} · {record.area}㎡
           </div>
         </div>
       ),
     },
+    {
+      title: t('common.price'),
+      dataIndex: 'price',
+      key: 'price',
+      width: 100,
+      render: (price: number) => (
+        <span style={{ color: '#f50', fontWeight: 'bold' }}>
+          ¥{price.toLocaleString()}
+        </span>
+      ),
+    },
+    {
+      title: t('recommendationPage.comprehensiveScore'),
+      dataIndex: 'overall_score',
+      key: 'overall_score',
+      width: 150,
+      render: (score: number) => {
+        const currentAlgorithm = getCurrentAlgorithm();
+        const algorithmLabel = algorithmOptions.find(opt => opt.value === currentAlgorithm)?.label;
+        return (
+          <div>
+            <div style={{ fontWeight: 'bold', color: '#1890ff' }}>
+              {(score * 100).toFixed(1)}
+            </div>
+            <div style={{ fontSize: '11px', color: '#666' }}>
+              {score >= 0.8 ? t('recommendationPage.excellent') : score >= 0.6 ? t('recommendationPage.good') : score >= 0.4 ? t('recommendationPage.average') : t('recommendationPage.poor')}
+            </div>
+            <div style={{ fontSize: '10px', color: '#999', fontStyle: 'italic' }}>
+              {algorithmLabel}
+            </div>
+          </div>
+        );
+      },
+    },
   ];
-
-  // 初始化数据
-  useEffect(() => {
-    initializeData();
-  }, []);
-
-  const initializeData = async () => {
-    try {
-      // 获取城市列表
-      const cityList = cityDistrictMapping.map(item => item.city);
-      setCities(cityList);
-
-      // 获取数据源
-      const sources = dataSourceOptions.map(item => item.value);
-      setDataSources(sources);
-
-      // 初始化默认城市的区域列表
-      const defaultCity = '北京';
-      const defaultDistricts = getCurrentDistricts(defaultCity);
-      setDistricts(defaultDistricts);
-
-      // 获取可用房源
-      await fetchAvailableHouses();
-
-      // 获取收藏房源
-      await fetchFavoriteHouses();
-    } catch (error) {
-      console.error('初始化数据失败:', error);
-    }
-  };
-
-  // 获取可用房源
-  const fetchAvailableHouses = async () => {
-    try {
-      // 使用更大的分页数量来获取更多房源
-      const response = await axios.get('/api/houses?per_page=1000&page=1');
-      if (response.data.success) {
-        console.log('获取房源成功:', {
-          total: response.data.data.total,
-          houses: response.data.data.houses.length,
-          page: response.data.data.page,
-          per_page: response.data.data.per_page
-        });
-        setAvailableHouses(response.data.data.houses);
-      }
-    } catch (error) {
-      console.error('获取房源失败:', error);
-    }
-  };
-
-  // 根据筛选条件从后端获取房源
-  const fetchFilteredHouses = async () => {
-    try {
-      const formValues = form.getFieldsValue();
-      
-      // 构建查询参数
-      const params = new URLSearchParams();
-      params.append('per_page', '1000');
-      params.append('page', '1');
-      
-      if (formValues.city) {
-        params.append('city', formValues.city);
-      }
-      
-      if (formValues.district && formValues.district.length > 0) {
-        // 支持多区域筛选
-        formValues.district.forEach(district => {
-          params.append('district', district);
-        });
-      }
-      
-      if (formValues.min_price) {
-        params.append('min_price', formValues.min_price.toString());
-      }
-      
-      if (formValues.max_price) {
-        params.append('max_price', formValues.max_price.toString());
-      }
-      
-      if (formValues.min_area) {
-        params.append('min_area', formValues.min_area.toString());
-      }
-      
-      if (formValues.max_area) {
-        params.append('max_area', formValues.max_area.toString());
-      }
-      
-      console.log('筛选参数:', params.toString());
-      console.log('筛选逻辑说明:', {
-        city: formValues.city || '所有城市',
-        districts: formValues.district && formValues.district.length > 0 ? formValues.district : '所有区域',
-        priceRange: formValues.min_price || formValues.max_price ? 
-          `${formValues.min_price || 0}-${formValues.max_price || '∞'}` : '所有价格',
-        areaRange: formValues.min_area || formValues.max_area ? 
-          `${formValues.min_area || 0}-${formValues.max_area || '∞'}` : '所有面积'
-      });
-      
-      const response = await axios.get(`/api/houses?${params.toString()}`);
-      
-      if (response.data.success) {
-        const houses = response.data.data.houses;
-        const total = response.data.data.total;
-        
-        console.log('筛选结果:', {
-          total,
-          houses: houses.length,
-          params: params.toString(),
-          city: formValues.city,
-          districts: formValues.district,
-          priceRange: `${formValues.min_price || 0}-${formValues.max_price || '∞'}`,
-          areaRange: `${formValues.min_area || 0}-${formValues.max_area || '∞'}`
-        });
-        
-        // 验证筛选结果
-        let validationErrors = [];
-        
-        // 验证城市筛选
-        if (formValues.city) {
-          const cityMismatch = houses.filter(house => house.city !== formValues.city);
-          if (cityMismatch.length > 0) {
-            validationErrors.push(`城市筛选错误: 发现${cityMismatch.length}套非${formValues.city}的房源`);
-          }
-        }
-        
-        // 验证区域筛选
-        if (formValues.district && formValues.district.length > 0) {
-          const districtMismatch = houses.filter(house => !formValues.district.includes(house.district));
-          if (districtMismatch.length > 0) {
-            validationErrors.push(`区域筛选错误: 发现${districtMismatch.length}套非指定区域的房源`);
-          }
-        }
-        
-        // 验证价格筛选
-        if (formValues.min_price) {
-          const priceMismatch = houses.filter(house => house.price < formValues.min_price);
-          if (priceMismatch.length > 0) {
-            validationErrors.push(`价格筛选错误: 发现${priceMismatch.length}套价格低于${formValues.min_price}的房源`);
-          }
-        }
-        
-        if (formValues.max_price) {
-          const priceMismatch = houses.filter(house => house.price > formValues.max_price);
-          if (priceMismatch.length > 0) {
-            validationErrors.push(`价格筛选错误: 发现${priceMismatch.length}套价格高于${formValues.max_price}的房源`);
-          }
-        }
-        
-        // 验证面积筛选
-        if (formValues.min_area) {
-          const areaMismatch = houses.filter(house => house.area < formValues.min_area);
-          if (areaMismatch.length > 0) {
-            validationErrors.push(`面积筛选错误: 发现${areaMismatch.length}套面积小于${formValues.min_area}的房源`);
-          }
-        }
-        
-        if (formValues.max_area) {
-          const areaMismatch = houses.filter(house => house.area > formValues.max_area);
-          if (areaMismatch.length > 0) {
-            validationErrors.push(`面积筛选错误: 发现${areaMismatch.length}套面积大于${formValues.max_area}的房源`);
-          }
-        }
-        
-        if (validationErrors.length > 0) {
-          console.warn('筛选验证警告:', validationErrors);
-          message.warning(`筛选完成，但发现${validationErrors.length}个验证问题，请检查后端筛选逻辑`);
-        }
-        
-        setAvailableHouses(houses);
-        
-        // 显示筛选结果
-        if (validationErrors.length > 0) {
-          message.warning(`筛选完成！共找到 ${total} 套房源，但有验证问题`);
-        } else {
-          message.success(`筛选完成！共找到 ${total} 套房源`);
-        }
-        
-        // 清空已选择的房源（因为筛选条件变化了）
-        setSelectedHouses([]);
-        
-      } else {
-        message.error('筛选失败: ' + response.data.error);
-      }
-    } catch (error) {
-      console.error('筛选房源失败:', error);
-      message.error('筛选失败，请检查网络连接');
-    }
-  };
-
-  // 获取筛选后的房源（直接使用availableHouses，因为已经通过API筛选）
-  const getFilteredAvailableHouses = () => {
-    // 直接返回availableHouses，因为fetchFilteredHouses已经通过后端API筛选
-    return availableHouses;
-  };
-
-  // 应用筛选条件
-  const applyFilters = () => {
-    // 先更新筛选条件状态
-    updateFilterConditions();
-    // 然后应用筛选
-    fetchFilteredHouses();
-  };
-
-  // 重置筛选条件
-  const resetFilters = () => {
-    form.resetFields();
-    setSelectedHouses([]);
-    
-    // 重置筛选条件状态
-    setFilterConditions({
-      city: '',
-      district: [],
-      data_sources: [],
-      min_price: null,
-      max_price: null,
-      min_area: null,
-      max_area: null
-    });
-    
-    // 重新获取所有房源
-    fetchAvailableHouses();
-    message.success('筛选条件已重置');
-  };
-
-  // 获取收藏房源
-  const fetchFavoriteHouses = async () => {
-    try {
-      const response = await axios.get('/api/favorites');
-      if (response.data.success) {
-        setFavoriteHouses(response.data.data.favorites);
-      }
-    } catch (error) {
-      console.error('获取收藏房源失败:', error);
-    }
-  };
 
   return (
     <div>
@@ -1154,7 +712,7 @@ const RecommendationPage: React.FC = () => {
         border: '2px solid #91d5ff',
         boxShadow: '0 8px 24px rgba(24, 144, 255, 0.15)'
       }}>
-                <Title level={1} style={{ 
+        <Title level={1} style={{ 
           color: '#1890ff', 
           marginBottom: '16px',
           fontSize: '36px',
@@ -1164,14 +722,14 @@ const RecommendationPage: React.FC = () => {
           {t('recommendationPage.title')}
         </Title>
                  <Paragraph style={{ 
-          fontSize: '18px', 
-          color: '#666',
-          lineHeight: '1.8',
-          margin: 0
-        }}>
+           fontSize: '18px', 
+           color: '#666',
+           lineHeight: '1.8',
+           margin: 0
+         }}>
           {t('recommendationPage.subtitle')}<br/>
           {t('recommendationPage.subtitle2')}
-        </Paragraph>
+         </Paragraph>
       </div>
 
               <Tabs 
@@ -1202,11 +760,11 @@ const RecommendationPage: React.FC = () => {
             boxShadow: '0 4px 12px rgba(0, 0, 0, 0.08)'
           }}>
             <div style={{ marginBottom: 16 }}>
-                                                          <Alert
+                             <Alert
                 message={t('recommendationPage.algorithmSettings')}
                 description={t('recommendationPage.algorithmSettingsDesc')}
-                type="info"
-                showIcon
+                 type="info"
+                 showIcon
                  style={{ 
                    marginBottom: 16,
                    borderRadius: '8px',
@@ -1220,437 +778,83 @@ const RecommendationPage: React.FC = () => {
                 onFinish={handleSubmit}
               >
                 {/* 算法选择 */}
-                <Form.Item
-                  label={t('recommendationPage.recommendationAlgorithm')}
-                  name="algorithm"
-                  rules={[{ required: true, message: t('recommendationPage.selectAlgorithm') }]}
-                >
-                  <Select placeholder={t('recommendationPage.selectAlgorithm')}>
-                    <Select.Option value="TOPSIS">{t('recommendationPage.topsisFull')}</Select.Option>
-                    <Select.Option value="AHP">{t('recommendationPage.ahpFull')}</Select.Option>
-                    <Select.Option value="ELECTRE">{t('recommendationPage.electreFull')}</Select.Option>
-                    <Select.Option value="PARETO">{t('recommendationPage.paretoFull')}</Select.Option>
-                  </Select>
-                </Form.Item>
-
-                {/* 推荐数量 */}
-                <Form.Item
-                  label={t('recommendationPage.numberOfRecommendations')}
-                  name="n_recommendations"
-                  rules={[{ required: true, message: t('recommendationPage.enterNumberOfRecommendations') }]}
-                >
-                  <InputNumber
-                    min={1}
-                    max={50}
-                    placeholder={t('recommendationPage.enterNumberOfRecommendations')}
-                    style={{ width: '100%' }}
+                <Card title={t('recommendationPage.recommendationAlgorithm')} style={{ marginBottom: 16 }}>
+                  <Alert
+                    message={t('recommendationPage.algorithmSettings')}
+                    description={t('recommendationPage.algorithmSettingsDesc')}
+                    type="info"
+                    showIcon
+                    style={{ 
+                      marginBottom: 16,
+                      borderRadius: '8px',
+                      border: '1px solid #91d5ff'
+                    }}
                   />
-                </Form.Item>
-
-                                 {/* 用户喜好设置 */}
-                 <Form.Item label={t('recommendationPage.userPreferenceSettings')}>
-                   <div style={{ 
-                     padding: '20px', 
-                     backgroundColor: 'linear-gradient(135deg, #fff0f6 0%, #f0f9ff 100%)', 
-                     borderRadius: '12px',
-                     border: '1px solid #d9d9d9',
-                     boxShadow: 'inset 0 2px 4px rgba(0, 0, 0, 0.06)',
-                     marginBottom: '20px'
-                   }}>
-                     <div style={{ 
-                       marginBottom: 20, 
-                       fontWeight: 'bold', 
-                       color: '#eb2f96',
-                       fontSize: '16px',
-                       textAlign: 'center',
-                       padding: '12px',
-                       backgroundColor: '#fff',
-                       borderRadius: '8px',
-                       border: '2px dashed #eb2f96'
-                     }}>
-                       {t('recommendationPage.userPreferenceDesc')}
-                     </div>
-                     
-                     <Row gutter={[16, 16]}>
-                       <Col span={12}>
-                         <Form.Item
-                           label={t('recommendationPage.expectedPrice')}
-                           name="expected_price"
-                           rules={[{ required: true, message: t('recommendationPage.enterExpectedPrice') }]}
-                         >
-                           <InputNumber
-                             min={1000}
-                             max={50000}
-                             step={500}
-                             placeholder={t('recommendationPage.enterExpectedPrice')}
-                             style={{ width: '100%' }}
-                           />
-                         </Form.Item>
-                       </Col>
-                       
-                       <Col span={12}>
-                         <Form.Item
-                           label={t('recommendationPage.bestArea')}
-                           name="expected_area"
-                           rules={[{ required: true, message: t('recommendationPage.enterBestArea') }]}
-                         >
-                           <InputNumber
-                             min={20}
-                             max={200}
-                             step={5}
-                             placeholder={t('recommendationPage.enterBestArea')}
-                             style={{ width: '100%' }}
-                           />
-                         </Form.Item>
-                       </Col>
-                       
-                       <Col span={12}>
-                         <Form.Item
-                           label={t('recommendationPage.bestFloor')}
-                           name="expected_floor"
-                           rules={[{ required: true, message: t('recommendationPage.enterBestFloor') }]}
-                         >
-                           <InputNumber
-                             min={1}
-                             max={50}
-                             step={1}
-                             placeholder={t('recommendationPage.enterBestFloor')}
-                             style={{ width: '100%' }}
-                           />
-                         </Form.Item>
-                       </Col>
-                       
-                       <Col span={12}>
-                         <Form.Item
-                           label={t('recommendationPage.expectedHouseType')}
-                           name="expected_house_type"
-                           rules={[{ required: true, message: t('recommendationPage.selectHouseType') }]}
-                         >
-                           <Select placeholder={t('recommendationPage.selectHouseType')}>
-                             <Select.Option value="住宅">{t('recommendationPage.residential')}</Select.Option>
-                             <Select.Option value="公寓">{t('recommendationPage.apartment')}</Select.Option>
-                             <Select.Option value="别墅">{t('recommendationPage.villa')}</Select.Option>
-                             <Select.Option value="平房">{t('recommendationPage.bungalow')}</Select.Option>
-                           </Select>
-                         </Form.Item>
-                       </Col>
-                     </Row>
-                   </div>
-                 </Form.Item>
-
-                 {/* 权重设置 */}
-                 <Form.Item label={t('recommendationPage.indicatorWeightSettings')}>
-                   <div style={{ 
-                     padding: '20px', 
-                     backgroundColor: 'linear-gradient(135deg, #f0f9ff 0%, #f6ffed 100%)', 
-                     borderRadius: '12px',
-                     border: '1px solid #d9d9d9',
-                     boxShadow: 'inset 0 2px 4px rgba(0, 0, 0, 0.06)'
-                   }}>
-                     <div style={{ 
-                       marginBottom: 20, 
-                       fontWeight: 'bold', 
-                       color: '#1890ff',
-                       fontSize: '16px',
-                       textAlign: 'center',
-                       padding: '12px',
-                       backgroundColor: '#fff',
-                       borderRadius: '8px',
-                       border: '2px dashed #91d5ff'
-                     }}>
-                       {t('recommendationPage.weightExplanation')}
-                     </div>
-                     
-                     <Row gutter={[16, 16]}>
-                       <Col span={12}>
-                         <Form.Item
-                           label={t('recommendationPage.priceWeight')}
-                           name={['weights', 'price']}
-                           rules={[{ required: true, message: 'Please enter price weight' }]}
-                         >
-                           <Slider
-                             min={0}
-                             max={1}
-                             step={0.05}
-                             marks={{
-                               0: '0',
-                               0.25: '0.25',
-                               0.5: '0.5',
-                               0.75: '0.75',
-                               1: '1'
-                             }}
-                             tooltip={{ formatter: (value) => `${value}` }}
-                           />
-                         </Form.Item>
-                       </Col>
-                       
-                       <Col span={12}>
-                         <Form.Item
-                           label={t('recommendationPage.areaWeight')}
-                           name={['weights', 'area']}
-                           rules={[{ required: true, message: 'Please enter area weight' }]}
-                         >
-                           <Slider
-                             min={0}
-                             max={1}
-                             step={0.05}
-                             marks={{
-                               0: '0',
-                               0.25: '0.25',
-                               0.5: '0.5',
-                               0.75: '0.75',
-                               1: '1'
-                             }}
-                             tooltip={{ formatter: (value) => `${value}` }}
-                           />
-                         </Form.Item>
-                       </Col>
-                       
-                       <Col span={12}>
-                         <Form.Item
-                           label={t('recommendationPage.floorWeight')}
-                           name={['weights', 'floor']}
-                           rules={[{ required: true, message: 'Please enter floor weight' }]}
-                         >
-                           <Slider
-                             min={0}
-                             max={1}
-                             step={0.05}
-                             marks={{
-                               0: '0',
-                               0.25: '0.25',
-                               0.5: '0.5',
-                               0.75: '0.75',
-                               1: '1'
-                             }}
-                             tooltip={{ formatter: (value) => `${value}` }}
-                           />
-                         </Form.Item>
-                       </Col>
-                       
-                       <Col span={12}>
-                         <Form.Item
-                           label={t('recommendationPage.transportationWeight')}
-                           name={['weights', 'transportation']}
-                           rules={[{ required: true, message: 'Please enter transportation weight' }]}
-                         >
-                           <Slider
-                             min={0}
-                             max={1}
-                             step={0.05}
-                             marks={{
-                               0: '0',
-                               0.25: '0.25',
-                               0.5: '0.5',
-                               0.75: '0.75',
-                               1: '1'
-                             }}
-                             tooltip={{ formatter: (value) => `${value}` }}
-                           />
-                         </Form.Item>
-                       </Col>
-                       
-                       <Col span={12}>
-                         <Form.Item
-                           label={t('recommendationPage.houseTypeWeight')}
-                           name={['weights', 'house_type']}
-                           rules={[{ required: true, message: 'Please enter house type weight' }]}
-                         >
-                           <Slider
-                             min={0}
-                             max={1}
-                             step={0.05}
-                             marks={{
-                               0: '0',
-                               0.25: '0.25',
-                               0.5: '0.5',
-                               0.75: '0.75',
-                               1: '1'
-                             }}
-                             tooltip={{ formatter: (value) => `${value}` }}
-                           />
-                         </Form.Item>
-                       </Col>
-                     </Row>
-                    
-                                         {/* 权重验证提示 */}
-                     <div style={{ 
-                       marginTop: 20, 
-                       padding: '16px', 
-                       backgroundColor: '#fff', 
-                       border: '2px solid #52c41a',
-                       borderRadius: '8px',
-                       boxShadow: '0 2px 8px rgba(82, 196, 26, 0.15)'
-                     }}>
-                       <div style={{ 
-                         fontSize: '14px', 
-                         color: '#52c41a',
-                         fontWeight: 'bold',
-                         textAlign: 'center',
-                         marginBottom: '8px'
-                       }}>
-                         <InfoCircleOutlined style={{ marginRight: 8 }} />
-                         {t('recommendationPage.weightValidationStatus')}
-                       </div>
-                       <div style={{ 
-                         fontSize: '16px', 
-                         fontWeight: 'bold',
-                         textAlign: 'center',
-                         color: '#52c41a'
-                       }}>
-                         {t('recommendationPage.currentTotalWeight')} {
-                           (form.getFieldValue(['weights', 'price']) || 0) +
-                           (form.getFieldValue(['weights', 'area']) || 0) +
-                           (form.getFieldValue(['weights', 'floor']) || 0) +
-                           (form.getFieldValue(['weights', 'transportation']) || 0) +
-                           (form.getFieldValue(['weights', 'house_type']) || 0)
-                         }
-                       </div>
-                       <div style={{ 
-                         fontSize: '12px', 
-                         color: '#666',
-                         textAlign: 'center',
-                         marginTop: '8px'
-                       }}>
-                         {Math.abs(
-                           (form.getFieldValue(['weights', 'price']) || 0) +
-                           (form.getFieldValue(['weights', 'area']) || 0) +
-                           (form.getFieldValue(['weights', 'floor']) || 0) +
-                           (form.getFieldValue(['weights', 'transportation']) || 0) +
-                           (form.getFieldValue(['weights', 'house_type']) || 0) - 1
-                         ) < 0.01 ? t('recommendationPage.weightsBalanced') : t('recommendationPage.suggestAdjusting')}
-                       </div>
-                     </div>
-                  </div>
-                </Form.Item>
-
-                {/* 操作按钮 */}
-                <Form.Item>
-                  <div style={{ 
-                    padding: '20px', 
-                    backgroundColor: '#f8f9fa', 
-                    borderRadius: '8px',
-                    border: '1px solid #e9ecef'
-                  }}>
-                    <Row gutter={16} justify="center">
-                      <Col>
-                        <Button 
-                          type="primary" 
-                          htmlType="submit"
-                          disabled={selectedHouses.length === 0}
-                          icon={<ThunderboltOutlined />}
-                          size="large"
-                          style={{ 
-                            height: '48px',
-                            padding: '0 24px',
-                            fontSize: '16px',
-                            borderRadius: '8px',
-                            boxShadow: '0 4px 12px rgba(24, 144, 255, 0.3)'
-                          }}
-                        >
-                          {t('recommendationPage.startRecommendation')} ({selectedHouses.length} {t('common.houses')})
-                        </Button>
-                      </Col>
-                      <Col>
-                        <Button 
-                          onClick={() => setActiveTab('selection')}
-                          icon={<DatabaseOutlined />}
-                          size="large"
-                          style={{ 
-                            height: '48px',
-                            padding: '0 24px',
-                            fontSize: '16px',
-                            borderRadius: '8px',
-                            backgroundColor: '#52c41a',
-                            borderColor: '#52c41a',
-                            color: '#fff'
-                          }}
-                        >
-                          {t('recommendationPage.selectHouses')}
-                        </Button>
-                      </Col>
-                    </Row>
-                    
-                    {selectedHouses.length === 0 && (
-                      <div style={{ 
-                        textAlign: 'center', 
-                        marginTop: '16px',
-                        padding: '12px',
-                        backgroundColor: '#fff2e8',
-                        borderRadius: '6px',
-                        border: '1px solid #ffbb96'
-                      }}>
-                        <div style={{ fontSize: '14px', color: '#d46b08' }}>
-                          {t('recommendationPage.tipSelectHouses')}
+                  <Form.Item name="algorithm" label={t('recommendationPage.selectAlgorithm')}>
+                    <div style={{ marginBottom: 8, fontSize: '12px', color: '#666' }}>
+                      {t('recommendationPage.debugInfo')} {t('recommendationPage.currentAlgorithmOptionsCount')}: {algorithmOptions.length}
+                    </div>
+                    <Select
+                      placeholder={t('recommendationPage.selectAlgorithm')}
+                      style={{ width: '100%' }}
+                      onChange={(value) => {
+                        console.log('选择的算法:', value);
+                        setWeightUpdateTrigger(prev => prev + 1);
+                      }}
+                    >
+                      {/* 强制显示所有算法选项 */}
+                      <Select.Option key="TOPSIS" value="TOPSIS">
+                        <div>
+                          <div style={{ fontWeight: 'bold' }}>{t('recommendationPage.topsisFull')}</div>
+                          <div style={{ fontSize: '12px', color: '#666' }}>{t('recommendationPage.topsisDesc')}</div>
                         </div>
-                      </div>
-                    )}
-                  </div>
-                </Form.Item>
-              </Form>
-            </div>
-          </Card>
-        </TabPane>
+                      </Select.Option>
+                      <Select.Option key="AHP" value="AHP">
+                        <div>
+                          <div style={{ fontWeight: 'bold' }}>{t('recommendationPage.ahpFull')}</div>
+                          <div style={{ fontSize: '12px', color: '#666' }}>{t('recommendationPage.ahpDesc')}</div>
+                        </div>
+                      </Select.Option>
+                      <Select.Option key="ELECTRE" value="ELECTRE">
+                        <div>
+                          <div style={{ fontWeight: 'bold' }}>{t('recommendationPage.electreFull')}</div>
+                          <div style={{ fontSize: '12px', color: '#666' }}>{t('recommendationPage.electreDesc')}</div>
+                        </div>
+                      </Select.Option>
+                      <Select.Option key="PARETO" value="PARETO">
+                        <div>
+                          <div style={{ fontWeight: 'bold' }}>{t('recommendationPage.paretoFull')}</div>
+                          <div style={{ fontSize: '12px', color: '#666' }}>{t('recommendationPage.paretoDesc')}</div>
+                        </div>
+                      </Select.Option>
+                      
+                      {/* 动态渲染的选项（用于调试） */}
+                      {(() => {
+                        console.log('渲染算法选项，数量:', algorithmOptions.length);
+                        console.log('算法选项内容:', algorithmOptions);
+                        return algorithmOptions.map((option, index) => {
+                          console.log(`渲染选项 ${index}:`, option);
+                          return (
+                            <Select.Option key={`dynamic-${option.value}`} value={option.value}>
+                              <div>
+                                <div style={{ fontWeight: 'bold' }}>{option.label} ({t('recommendationPage.dynamic')})</div>
+                                <div style={{ fontSize: '12px', color: '#666' }}>{option.description}</div>
+                                <div style={{ fontSize: '10px', color: '#999' }}>{t('recommendationPage.index')}: {index}</div>
+                              </div>
+                            </Select.Option>
+                          );
+                        });
+                      })()}
+                    </Select>
+                    <div style={{ marginTop: 8, fontSize: '12px', color: '#666' }}>
+                      {t('recommendationPage.algorithmOptionsDetails')}: {JSON.stringify(algorithmOptions.map(opt => opt.value))}
+                    </div>
+                  </Form.Item>
+                </Card>
 
-        <TabPane 
-          tab={
-            <span>
-              <DatabaseOutlined />
-              {t('recommendationPage.houseSelection')}
-              <Badge count={selectedHouses.length} style={{ marginLeft: 8 }} />
-            </span>
-          } 
-          key="selection"
-        >
-          <Card style={{ 
-            borderRadius: '12px',
-            boxShadow: '0 4px 12px rgba(0, 0, 0, 0.08)'
-          }}>
-            <div style={{ marginBottom: 16 }}>
-              <Alert
-                message={t('recommendationPage.selectedHouses', { count: selectedHouses.length })}
-                description={t('recommendationPage.selectedHousesDesc')}
-                type="info"
-                showIcon
-                style={{ marginBottom: 16 }}
-              />
-              
-              {/* 筛选条件设置 */}
-              <div style={{ 
-                marginBottom: 16, 
-                padding: '16px', 
-                backgroundColor: '#f0f9ff', 
-                border: '1px solid #91d5ff',
-                borderRadius: '8px'
-              }}>
-                <div style={{ fontWeight: 'bold', color: '#1890ff', marginBottom: 16, fontSize: '16px' }}>
-                  {t('recommendationPage.filterConditionSettings')}
-                </div>
-                
-                {/* 调试信息 */}
-                <div style={{ 
-                  marginBottom: 16, 
-                  padding: '8px 12px', 
-                  backgroundColor: '#f0f0f0', 
-                  borderRadius: '4px',
-                  fontSize: '12px',
-                  color: '#666'
-                }}>
-                  <div>{t('recommendationPage.debugInfo')}</div>
-                  <div>{t('recommendationPage.currentCity')} {filterConditions.city || t('common.none')}</div>
-                  <div>{t('recommendationPage.availableDistricts')} {districts.length}</div>
-                  <div>{t('recommendationPage.selectedDistricts')} {filterConditions.district.join(', ') || t('common.none')}</div>
-                  <div>{t('recommendationPage.districtSelectorStatus')} {!filterConditions.city || districts.length === 0 ? t('common.disabled') : t('common.enabled')}</div>
-                  <div>{t('recommendationPage.filterConditions')} {JSON.stringify(filterConditions, null, 2)}</div>
-                </div>
-                
-                <Form
-                  form={form}
-                  onValuesChange={handleFormValuesChange}
-                  layout="vertical"
-                >
-                  <Row gutter={[16, 16]}>
-                    {/* 城市选择 */}
+                {/* 筛选条件 */}
+                <Card title={t('recommendationPage.filterConditionSettings')} style={{ marginBottom: 16 }}>
+                  <Row gutter={16}>
                     <Col span={8}>
                       <Form.Item name="city" label={t('common.city')}>
                         <Select
@@ -1662,55 +866,34 @@ const RecommendationPage: React.FC = () => {
                           {cities.map(city => (
                             <Select.Option key={city} value={city}>{city}</Select.Option>
                           ))}
-                        </Select>
-                      </Form.Item>
+                  </Select>
+                </Form.Item>
                     </Col>
                     
-                    {/* 区域选择 */}
                     <Col span={8}>
                       <Form.Item name="district" label={t('common.district')}>
                         <Select
                           mode="multiple"
                           placeholder={t('recommendationPage.selectDistricts')}
                           onChange={handleDistrictChange}
-                          style={{ width: '100%' }}
+                    style={{ width: '100%' }}
                           allowClear
                           disabled={!filterConditions.city || districts.length === 0}
-                          showSearch
-                          filterOption={(input, option) =>
-                            (option?.children as unknown as string)?.toLowerCase().includes(input.toLowerCase())
-                          }
                         >
                           {districts.map(district => (
                             <Select.Option key={district} value={district}>{district}</Select.Option>
                           ))}
                         </Select>
-                      </Form.Item>
-                      {!filterConditions.city && (
-                        <div style={{ fontSize: '12px', color: '#999', marginTop: '4px' }}>
-                          {t('recommendationPage.pleaseSelectCityFirst')}
-                        </div>
-                      )}
-                      {filterConditions.city && districts.length === 0 && (
-                        <div style={{ fontSize: '12px', color: '#999', marginTop: '4px' }}>
-                          {t('recommendationPage.noDistrictData')}
-                        </div>
-                      )}
-                      {filterConditions.city && districts.length > 0 && filterConditions.district.length > 0 && (
-                        <div style={{ fontSize: '12px', color: '#52c41a', marginTop: '4px' }}>
-                          {t('recommendationPage.selectedDistrictsCount', { count: filterConditions.district.length })}
-                        </div>
-                      )}
-                    </Col>
-                    
-                    {/* 数据源选择 */}
+                         </Form.Item>
+                       </Col>
+                       
                     <Col span={8}>
                       <Form.Item name="data_sources" label={t('recommendationPage.dataSource')}>
                         <Select
                           mode="multiple"
                           placeholder={t('recommendationPage.selectDataSources')}
                           onChange={handleDataSourceChange}
-                          style={{ width: '100%' }}
+                             style={{ width: '100%' }}
                           allowClear
                         >
                           {dataSourceOptions.map(option => (
@@ -1718,308 +901,700 @@ const RecommendationPage: React.FC = () => {
                               {option.label}
                             </Select.Option>
                           ))}
+                           </Select>
+                         </Form.Item>
+                       </Col>
+                     </Row>
+
+                     {/* 价格和面积筛选 */}
+                     <Row gutter={16} style={{ marginTop: 16 }}>
+                       <Col span={12}>
+                         <Form.Item label={t('recommendationPage.priceRange')}>
+                           <Row gutter={8}>
+                             <Col span={12}>
+                               <InputNumber
+                                 placeholder={t('recommendationPage.minPrice')}
+                                 style={{ width: '100%' }}
+                                 min={0}
+                                 onChange={(value) => setFilterConditions(prev => ({ ...prev, min_price: value }))}
+                               />
+                             </Col>
+                             <Col span={12}>
+                               <InputNumber
+                                 placeholder={t('recommendationPage.maxPrice')}
+                                 style={{ width: '100%' }}
+                                 min={0}
+                                 onChange={(value) => setFilterConditions(prev => ({ ...prev, max_price: value }))}
+                               />
+                             </Col>
+                           </Row>
+                         </Form.Item>
+                       </Col>
+                       <Col span={12}>
+                         <Form.Item label={t('recommendationPage.areaRange')}>
+                           <Row gutter={8}>
+                             <Col span={12}>
+                               <InputNumber
+                                 placeholder={t('recommendationPage.minArea')}
+                                 style={{ width: '100%' }}
+                                 min={0}
+                                 onChange={(value) => setFilterConditions(prev => ({ ...prev, min_area: value }))}
+                               />
+                             </Col>
+                             <Col span={12}>
+                               <InputNumber
+                                 placeholder={t('recommendationPage.maxArea')}
+                                 style={{ width: '100%' }}
+                                 min={0}
+                                 onChange={(value) => setFilterConditions(prev => ({ ...prev, max_area: value }))}
+                               />
+                             </Col>
+                           </Row>
+                         </Form.Item>
+                       </Col>
+                     </Row>
+
+                     {/* 完成筛选按钮 */}
+                     <Row style={{ marginTop: 16 }}>
+                       <Col span={24}>
+                         <div style={{ textAlign: 'center' }}>
+                           <Button 
+                             type="primary" 
+                             icon={<FilterOutlined />}
+                             onClick={() => {
+                               // 触发房源列表更新
+                               setWeightUpdateTrigger(prev => prev + 1);
+                               // 清空已选择的房源
+                               setSelectedHouses([]);
+                             }}
+                             style={{ 
+                               height: '40px',
+                               padding: '0 24px',
+                               fontSize: '14px',
+                               borderRadius: '6px'
+                             }}
+                           >
+                             {t('recommendationPage.applyFiltersWithCount', { count: getFilteredAvailableHouses().length })}
+                           </Button>
+                         </div>
+                       </Col>
+                     </Row>
+                </Card>
+
+                 {/* 偏好设置 */}
+                <Card title={t('recommendationPage.userPreferenceSettings')} style={{ marginBottom: 16 }}>
+                  <Alert
+                    message={t('recommendationPage.userPreferenceSettings')}
+                    description={t('recommendationPage.userPreferenceDesc')}
+                    type="info"
+                    showIcon
+                    style={{ 
+                      marginBottom: 16,
+                      borderRadius: '8px',
+                      border: '1px solid #91d5ff'
+                    }}
+                  />
+                  <Row gutter={16}>
+                    <Col span={12}>
+                      <Form.Item label={t('recommendationPage.expectedPrice')}>
+                        <InputNumber
+                          style={{ width: '100%' }}
+                          min={1000}
+                          max={50000}
+                          step={500}
+                          value={userPreferences.price}
+                          onChange={(value) => handlePreferenceChange('price', value)}
+                          placeholder="请输入期望价格"
+                        />
+                      </Form.Item>
+                    </Col>
+                    <Col span={12}>
+                      <Form.Item label={t('recommendationPage.bestArea')}>
+                        <InputNumber
+                          style={{ width: '100%' }}
+                          min={20}
+                          max={500}
+                          step={5}
+                          value={userPreferences.area}
+                          onChange={(value) => handlePreferenceChange('area', value)}
+                          placeholder={t('recommendationPage.enterBestArea')}
+                        />
+                      </Form.Item>
+                    </Col>
+                    <Col span={12}>
+                      <Form.Item label={t('recommendationPage.bestFloor')}>
+                        <InputNumber
+                          style={{ width: '100%' }}
+                          min={1}
+                          max={50}
+                          step={1}
+                          value={userPreferences.floor}
+                          onChange={(value) => handlePreferenceChange('floor', value)}
+                                                      placeholder={t('recommendationPage.enterBestFloor')}
+                        />
+                      </Form.Item>
+                    </Col>
+                    <Col span={12}>
+                                              <Form.Item label={t('recommendationPage.transportationWeight')}>
+                        <InputNumber
+                          style={{ width: '100%' }}
+                          min={0}
+                          max={5000}
+                          step={100}
+                          value={userPreferences.transportation}
+                          onChange={(value) => handlePreferenceChange('transportation', value)}
+                                                      placeholder={t('recommendationPage.enterTransportationDistance')}
+                        />
+                      </Form.Item>
+                    </Col>
+                    <Col span={12}>
+                                              <Form.Item label={t('recommendationPage.expectedHouseType')}>
+                        <Select
+                          style={{ width: '100%' }}
+                          value={userPreferences.house_type}
+                          onChange={(value) => handlePreferenceChange('house_type', value)}
+                                                      placeholder={t('recommendationPage.selectHouseType')}
+                        >
+                          {houseTypeOptions.map(option => (
+                            <Select.Option key={option.value} value={option.value}>
+                              {option.label}
+                            </Select.Option>
+                          ))}
                         </Select>
                       </Form.Item>
                     </Col>
-                    
-                    {/* 价格范围 */}
-                    <Col span={12}>
-                      <Form.Item label={t('recommendationPage.priceRange')}>
-                        <Row gutter={8}>
-                          <Col span={12}>
-                            <Form.Item name="min_price" noStyle>
-                              <InputNumber
-                                placeholder={t('recommendationPage.minPrice')}
-                                min={0}
-                                style={{ width: '100%' }}
-                              />
-                            </Form.Item>
-                          </Col>
-                          <Col span={12}>
-                            <Form.Item name="max_price" noStyle>
-                              <InputNumber
-                                placeholder={t('recommendationPage.maxPrice')}
-                                min={0}
-                                style={{ width: '100%' }}
-                              />
-                            </Form.Item>
-                          </Col>
-                        </Row>
-                      </Form.Item>
+                  </Row>
+                </Card>
+
+                 {/* 权重设置 */}
+                <Card title={t('recommendationPage.indicatorWeightSettings')} style={{ marginBottom: 16 }}>
+                  <Row gutter={16}>
+                       <Col span={12}>
+                                              <Form.Item label={t('recommendationPage.priceWeight')}>
+                           <Slider
+                             min={0}
+                             max={1}
+                             step={0.05}
+                          defaultValue={defaultWeights.price}
+                          onChange={(value) => handleWeightChange('price', value)}
+                             marks={{
+                            0: '0%',
+                            0.25: '25%',
+                            0.5: '50%',
+                            0.75: '75%',
+                            1: '100%'
+                          }}
+                           />
+                         </Form.Item>
+                       </Col>
+                       <Col span={12}>
+                                              <Form.Item label={t('recommendationPage.areaWeight')}>
+                           <Slider
+                             min={0}
+                             max={1}
+                             step={0.05}
+                          defaultValue={defaultWeights.area}
+                          onChange={(value) => handleWeightChange('area', value)}
+                             marks={{
+                            0: '0%',
+                            0.25: '25%',
+                            0.5: '50%',
+                            0.75: '75%',
+                            1: '100%'
+                          }}
+                           />
+                         </Form.Item>
+                       </Col>
+                       <Col span={12}>
+                                              <Form.Item label={t('recommendationPage.floorWeight')}>
+                           <Slider
+                             min={0}
+                             max={1}
+                             step={0.05}
+                          defaultValue={defaultWeights.floor}
+                          onChange={(value) => handleWeightChange('floor', value)}
+                             marks={{
+                            0: '0%',
+                            0.25: '25%',
+                            0.5: '50%',
+                            0.75: '75%',
+                            1: '100%'
+                          }}
+                           />
+                         </Form.Item>
+                       </Col>
+                       <Col span={12}>
+                                              <Form.Item label={t('recommendationPage.transportationWeight')}>
+                           <Slider
+                             min={0}
+                             max={1}
+                             step={0.05}
+                          defaultValue={defaultWeights.transportation}
+                          onChange={(value) => handleWeightChange('transportation', value)}
+                             marks={{
+                            0: '0%',
+                            0.25: '25%',
+                            0.5: '50%',
+                            0.75: '75%',
+                            1: '100%'
+                          }}
+                           />
+                         </Form.Item>
+                       </Col>
+                       <Col span={12}>
+                                              <Form.Item label={t('recommendationPage.houseTypeWeight')}>
+                           <Slider
+                             min={0}
+                             max={1}
+                             step={0.05}
+                          defaultValue={defaultWeights.house_type}
+                          onChange={(value) => handleWeightChange('house_type', value)}
+                             marks={{
+                            0: '0%',
+                            0.25: '25%',
+                            0.5: '50%',
+                            0.75: '75%',
+                            1: '100%'
+                          }}
+                           />
+                         </Form.Item>
+                       </Col>
+                     </Row>
+                </Card>
+
+                {/* 房源选择表格 */}
+                <Card title={t('recommendationPage.houseSelection')} style={{ marginBottom: 16 }}>
+                  {availableHouses.length > 0 ? (
+                    <Table
+                      dataSource={getFilteredAvailableHouses()}
+                      columns={houseSelectionColumns}
+                      rowKey="id"
+                      pagination={{
+                        pageSize: 20,
+                        showSizeChanger: true,
+                        showQuickJumper: true,
+                        showTotal: (total, range) => `${t('recommendationPage.showing')} ${range[0]}-${range[1]} ${t('recommendationPage.of')} ${total} ${t('common.houses')}`,
+                        pageSizeOptions: ['10', '20', '50', '100']
+                      }}
+                      scroll={{ x: 1200 }}
+                      size="middle"
+                      rowClassName={(record, index) => {
+                        if (selectedHouses.includes(record.id)) {
+                          return 'selected-row';
+                        }
+                        return '';
+                      }}
+                    />
+                  ) : (
+                    <div style={{ textAlign: 'center', padding: '40px' }}>
+                      <div style={{ fontSize: '16px', color: '#999', marginBottom: 8 }}>
+                        {t('recommendationPage.noHousesAvailable')}
+                       </div>
+                      <Button 
+                        type="primary" 
+                        onClick={fetchAvailableHouses}
+                        icon={<ReloadOutlined />}
+                      >
+                        {t('recommendationPage.refreshHouses')}
+                      </Button>
+                       </div>
+                  )}
+                </Card>
+
+                {/* 推荐按钮 */}
+                <div style={{ textAlign: 'center', marginTop: 24 }}>
+                  <Row gutter={16} justify="center">
+                    <Col>
+                      <Button 
+                        type="primary" 
+                        size="large"
+                        onClick={handleSubmit}
+                        loading={loading}
+                        disabled={selectedHouses.length === 0}
+                        icon={<ThunderboltOutlined />}
+                        style={{ 
+                          height: '48px',
+                          padding: '0 32px',
+                          fontSize: '16px',
+                          borderRadius: '8px'
+                        }}
+                      >
+                        {t('recommendationPage.startRecommendation')} ({selectedHouses.length} {t('common.selected')})
+                      </Button>
                     </Col>
-                    
-                    {/* 面积范围 */}
-                    <Col span={12}>
-                      <Form.Item label={t('recommendationPage.areaRange')}>
-                        <Row gutter={8}>
-                          <Col span={12}>
-                            <Form.Item name="min_area" noStyle>
-                              <InputNumber
-                                placeholder={t('recommendationPage.minArea')}
-                                min={0}
-                                style={{ width: '100%' }}
-                              />
-                            </Form.Item>
-                          </Col>
-                          <Col span={12}>
-                            <Form.Item name="max_area" noStyle>
-                              <InputNumber
-                                placeholder={t('recommendationPage.maxArea')}
-                                min={0}
-                                style={{ width: '100%' }}
-                              />
-                            </Form.Item>
-                          </Col>
-                        </Row>
-                      </Form.Item>
+                    <Col>
+                      <Button 
+                        type="default" 
+                        size="large"
+                        onClick={handleCompareAlgorithms}
+                        loading={loading}
+                        disabled={selectedHouses.length === 0}
+                        icon={<TrophyOutlined />}
+                        style={{ 
+                          height: '48px',
+                          padding: '0 32px',
+                          fontSize: '16px',
+                          borderRadius: '8px'
+                        }}
+                      >
+                        {t('recommendationPage.algorithmComparison')}
+                      </Button>
                     </Col>
                   </Row>
-                </Form>
-                
-                {/* 筛选操作按钮 */}
-                <Row style={{ marginTop: 16 }}>
-                  <Col>
-                    <Button 
-                      type="primary"
-                      onClick={applyFilters}
-                      icon={<FilterOutlined />}
-                    >
-                      {t('recommendationPage.applyFilters')}
-                    </Button>
-                  </Col>
-                  <Col style={{ marginLeft: 8 }}>
-                    <Button 
-                      onClick={resetFilters}
-                      icon={<ReloadOutlined />}
-                    >
-                      {t('recommendationPage.resetFilters')}
-                    </Button>
-                  </Col>
-                  <Col style={{ marginLeft: 8 }}>
-                    <Button 
-                      type="dashed"
-                      onClick={() => {
-                        // 测试区域选择器
-                        const currentCity = form.getFieldValue('city');
-                        const currentDistricts = getCurrentDistrictValue();
-                        console.log('测试区域选择器:', { currentCity, currentDistricts, availableDistricts: districts });
-                        message.info(`测试信息: 城市=${currentCity}, 已选区域=${currentDistricts.join(', ') || '无'}, 可用区域=${districts.length}个`);
+                </div>
+              </Form>
+            </div>
+          </Card>
+        </TabPane>
+
+        {/* 推荐结果标签页 */}
+        <TabPane 
+          tab={
+            <span>
+              <TrophyOutlined />
+              {t('recommendationPage.recommendationResults')}
+              <Badge count={recommendations.length} style={{ marginLeft: 8 }} />
+            </span>
+          } 
+          key="results"
+        >
+          <Card style={{ 
+            borderRadius: '12px',
+            boxShadow: '0 4px 12px rgba(0, 0, 0, 0.08)'
+          }}>
+            <div style={{ marginBottom: 16 }}>
+              {/* 推荐结果头部 */}
+              <div style={{ 
+                marginBottom: 24, 
+                padding: '20px', 
+                background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
+                borderRadius: '12px',
+                color: 'white'
+              }}>
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                  <div>
+                    <h2 style={{ margin: 0, fontSize: '24px', fontWeight: 'bold' }}>
+                      🏆 {t('recommendationPage.recommendationResultsTitle')}
+                    </h2>
+                    <p style={{ margin: '8px 0 0 0', fontSize: '16px', opacity: 0.9 }}>
+                                          {t('recommendationPage.usingAlgorithm', { algorithm: algorithmOptions.find(opt => opt.value === getCurrentAlgorithm())?.label })}，
+                    {t('recommendationPage.recommendationResultsDesc')}
+                    </p>
+                    <div style={{ marginTop: '8px', fontSize: '14px', opacity: 0.8 }}>
+                      {algorithmOptions.find(opt => opt.value === getCurrentAlgorithm())?.description}
+                    </div>
+                                        <div style={{ marginTop: '12px', fontSize: '12px', opacity: 0.7 }}>
+                      {t('recommendationPage.preferenceSettings')}：{t('common.price')} {userPreferences.price}{t('recommendationPage.perMonth')} | {t('common.area')} {userPreferences.area}㎡ |
+                      {t('common.floor')} {userPreferences.floor}{t('common.floor')} | {t('recommendationPage.transportationDistance')} {userPreferences.transportation}m |
+                      {t('recommendationPage.houseType')} {userPreferences.house_type}
+                    </div>
+                </div>
+                  <div style={{ textAlign: 'right' }}>
+                    <div style={{ fontSize: '36px', fontWeight: 'bold' }}>
+                      {recommendations.length}
+                </div>
+                    <div style={{ fontSize: '14px', opacity: 0.8 }}>
+                      {t('recommendationPage.recommendationResults')}
+                        </div>
+                        </div>
+                        </div>
+              </div>
+
+              {/* 推荐结果列表 */}
+              {recommendations.length > 0 ? (
+                <div>
+                  {/* 前三名特殊展示 */}
+                  {recommendations.slice(0, 3).map((house, index) => (
+                    <Card
+                      key={house.id}
+                      style={{
+                        marginBottom: 16,
+                        borderRadius: '12px',
+                        border: index === 0 ? '2px solid #fa8c16' : 
+                               index === 1 ? '2px solid #d9d9d9' : 
+                               '2px solid #cd7f32',
+                        boxShadow: '0 4px 12px rgba(0, 0, 0, 0.1)',
+                        background: index === 0 ? 'linear-gradient(135deg, #fff7e6 0%, #fff2e8 100%)' :
+                                   index === 1 ? 'linear-gradient(135deg, #f0f9ff 0%, #f6ffed 100%)' :
+                                   'linear-gradient(135deg, #f6ffed 0%, #e6f7ff 100%)'
                       }}
                     >
-                      {t('recommendationPage.testDistrictSelection')}
-                    </Button>
-                  </Col>
-                </Row>
-              </div>
-              
-              {/* 筛选统计信息 */}
+                      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                        <div style={{ display: 'flex', alignItems: 'center', flex: 1 }}>
+                          {/* 排名徽章 */}
               <div style={{ 
-                marginBottom: 16, 
-                padding: '12px 16px', 
-                backgroundColor: '#f6ffed', 
-                border: '1px solid #b7eb8f',
-                borderRadius: '6px'
-              }}>
-                <div style={{ fontWeight: 'bold', color: '#52c41a', marginBottom: 8 }}>
-                  {t('recommendationPage.filterStatistics')}
+                            width: '60px',
+                            height: '60px',
+                            borderRadius: '50%',
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            marginRight: 16,
+                            fontSize: '20px',
+                            fontWeight: 'bold',
+                            color: 'white',
+                            background: index === 0 ? 'linear-gradient(135deg, #fa8c16 0%, #ff4d4f 100%)' :
+                                       index === 1 ? 'linear-gradient(135deg, #52c41a 0%, #1890ff 100%)' :
+                                       'linear-gradient(135deg, #722ed1 0%, #eb2f96 100%)'
+                          }}>
+                            {index === 0 ? '🥇' : index === 1 ? '🥈' : '🥉'}
                 </div>
-                <Row gutter={16}>
-                  <Col span={6}>
-                    <div style={{ fontSize: '12px', color: '#666' }}>{t('recommendationPage.filteredHouses')}</div>
-                    <div style={{ fontSize: '16px', fontWeight: 'bold', color: '#52c41a' }}>
-                      {availableHouses.length}
+
+                          {/* 房源信息 */}
+                          <div style={{ flex: 1 }}>
+                            <div style={{ display: 'flex', alignItems: 'center', marginBottom: 8 }}>
+                              <h3 style={{ margin: 0, fontSize: '18px', fontWeight: 'bold', color: '#262626' }}>
+                                {house.title}
+                              </h3>
+                              <Tag color={index === 0 ? 'orange' : index === 1 ? 'blue' : 'purple'} style={{ marginLeft: 8 }}>
+                                {t('recommendationPage.rank')} {house.rank}
+                              </Tag>
                     </div>
-                  </Col>
-                  <Col span={6}>
-                    <div style={{ fontSize: '12px', color: '#666' }}>{t('common.selected')}</div>
-                    <div style={{ fontSize: '16px', fontWeight: 'bold', color: '#faad14' }}>
-                      {selectedHouses.length}
+                            <div style={{ display: 'flex', alignItems: 'center', gap: 16, marginBottom: 8 }}>
+                              <span style={{ color: '#666' }}>📍 {house.city} {house.district}</span>
+                                                    <span style={{ color: '#666' }}>🏠 {house.rooms}{t('common.rooms')}</span>
+                      <span style={{ color: '#666' }}>📏 {house.area}㎡</span>
+                                                              <span style={{ color: '#666' }}>💰 ¥{house.price}{t('recommendationPage.perMonth')}</span>
                     </div>
-                  </Col>
-                  <Col span={6}>
-                    <div style={{ fontSize: '12px', color: '#666' }}>{t('recommendationPage.available')}</div>
-                    <div style={{ fontSize: '16px', fontWeight: 'bold', color: '#722ed1' }}>
-                      {availableHouses.length - selectedHouses.length}
                     </div>
-                  </Col>
-                  <Col span={6}>
-                    <div style={{ fontSize: '12px', color: '#666' }}>{t('recommendationPage.filterStatus')}</div>
-                    <div style={{ fontSize: '16px', fontWeight: 'bold', color: '#1890ff' }}>
-                      {(() => {
-                        if (filterConditions.city || (filterConditions.district && filterConditions.district.length > 0) || 
-                            filterConditions.min_price || filterConditions.max_price || 
-                            filterConditions.min_area || filterConditions.max_area) {
-                          return t('recommendationPage.filtered');
-                        }
-                        return t('recommendationPage.notFiltered');
-                      })()}
                     </div>
-                  </Col>
-                </Row>
-                
-                {/* 筛选验证状态 */}
-                {(() => {
-                  if (!filterConditions.city && !filterConditions.district?.length && 
-                      !filterConditions.min_price && !filterConditions.max_price && 
-                      !filterConditions.min_area && !filterConditions.max_area) {
-                    return (
-                      <div style={{ 
-                        marginTop: 8, 
-                        fontSize: '12px', 
-                        color: '#666',
-                        backgroundColor: '#f0f0f0',
-                        padding: '4px 8px',
-                        borderRadius: '4px'
-                      }}>
-                        ℹ️ No filter conditions set, showing all houses
+
+                        {/* 评分信息 */}
+                        <div style={{ textAlign: 'right', marginLeft: 16 }}>
+                          <div style={{ fontSize: '32px', fontWeight: 'bold', color: '#fa8c16' }}>
+                            {(house.overall_score * 100).toFixed(1)}
                       </div>
-                    );
-                  }
-                  
-                  // 验证当前筛选结果
-                  let validationMessages = [];
-                  
-                  if (filterConditions.city) {
-                    const cityMismatch = availableHouses.filter(house => house.city !== filterConditions.city);
-                    if (cityMismatch.length > 0) {
-                      validationMessages.push(`⚠️ City filter anomaly: Found ${cityMismatch.length} houses not in ${filterConditions.city}`);
-                    } else {
-                      validationMessages.push(`✅ City filter: ${filterConditions.city}`);
-                    }
-                  }
-                  
-                  if (filterConditions.district && filterConditions.district.length > 0) {
-                    const districtMismatch = availableHouses.filter(house => !filterConditions.district.includes(house.district));
-                    if (districtMismatch.length > 0) {
-                      validationMessages.push(`⚠️ District filter anomaly: Found ${districtMismatch.length} houses not in specified districts`);
-                    } else {
-                      validationMessages.push(`✅ District filter: ${filterConditions.district.join('、')}`);
-                    }
-                  }
-                  
-                  if (filterConditions.min_price || filterConditions.max_price) {
-                    const priceRange = [];
-                    if (filterConditions.min_price) priceRange.push(`≥${filterConditions.min_price}元`);
-                    if (filterConditions.max_price) priceRange.push(`≤${filterConditions.max_price}元`);
-                    
-                    const priceMismatch = availableHouses.filter(house => 
-                      (filterConditions.min_price && house.price < filterConditions.min_price) ||
-                      (filterConditions.max_price && house.price > filterConditions.max_price)
-                    );
-                    
-                    if (priceMismatch.length > 0) {
-                      validationMessages.push(`⚠️ Price filter anomaly: Found ${priceMismatch.length} houses with prices not meeting conditions`);
-                    } else {
-                      validationMessages.push(`✅ Price filter: ${priceRange.join(' ~ ')}`);
-                    }
-                  }
-                  
-                  if (filterConditions.min_area || filterConditions.max_area) {
-                    const areaRange = [];
-                    if (filterConditions.min_area) areaRange.push(`≥${filterConditions.min_area}㎡`);
-                    if (filterConditions.max_area) areaRange.push(`≤${filterConditions.max_area}㎡`);
-                    
-                    const areaMismatch = availableHouses.filter(house => 
-                      (filterConditions.min_area && house.area < filterConditions.min_area) ||
-                      (filterConditions.max_area && house.area > filterConditions.max_area)
-                    );
-                    
-                    if (areaMismatch.length > 0) {
-                      validationMessages.push(`⚠️ Area filter anomaly: Found ${areaMismatch.length} houses with areas not meeting conditions`);
-                    } else {
-                      validationMessages.push(`✅ Area filter: ${areaRange.join(' ~ ')}`);
-                    }
-                  }
-                  
-                  return (
-                    <div style={{ 
-                      marginTop: 8, 
-                      fontSize: '12px',
-                      padding: '8px',
-                      borderRadius: '4px',
-                      backgroundColor: validationMessages.some(msg => msg.includes('⚠️')) ? '#fff2f0' : '#f6ffed',
-                      border: validationMessages.some(msg => msg.includes('⚠️')) ? '1px solid #ffccc7' : '1px solid #b7eb8f'
-                    }}>
-                      {validationMessages.map((msg, index) => (
-                        <div key={index} style={{ 
-                          color: msg.includes('⚠️') ? '#ff4d4f' : '#52c41a',
-                          marginBottom: index < validationMessages.length - 1 ? '4px' : '0'
-                        }}>
-                          {msg}
+                          <div style={{ fontSize: '14px', color: '#666', marginBottom: 8 }}>
+                            {t('recommendationPage.comprehensiveScore')}
                         </div>
-                      ))}
+                          <div style={{ fontSize: '12px', color: '#999' }}>
+                            {house.overall_score >= 0.8 ? '优秀' : 
+                             house.overall_score >= 0.6 ? '良好' : 
+                             house.overall_score >= 0.4 ? '一般' : '较差'}
                     </div>
-                  );
-                })()}
               </div>
+                      </div>
+                    </Card>
+                  ))}
               
-              {/* 当前筛选条件 */}
+                  {/* 其他推荐房源表格 */}
+                  {recommendations.length > 3 && (
+                    <div style={{ marginTop: 24 }}>
               <div style={{ 
                 marginBottom: 16, 
                 padding: '12px 16px', 
-                backgroundColor: '#fff7e6', 
-                border: '1px solid #ffd591',
-                borderRadius: '6px'
-              }}>
-                <div style={{ fontWeight: 'bold', color: '#fa8c16', marginBottom: 8 }}>
-                  🔍 Current Filter Conditions
+                        backgroundColor: '#f0f9ff', 
+                        borderRadius: '8px',
+                        border: '1px solid #91d5ff'
+                      }}>
+                        <h3 style={{ margin: 0, fontSize: '16px', color: '#1890ff' }}>
+                          📋 {t('recommendationPage.otherRecommendations', { count: recommendations.length - 3 })}
+                        </h3>
                 </div>
-                <div style={{ fontSize: '11px', color: '#fa8c16', marginBottom: 8, fontStyle: 'italic' }}>
-                  💡 Tip: Unselected filter conditions will include all options by default
+                      
+                      <Table
+                        dataSource={recommendations.slice(3)}
+                        columns={columns}
+                        rowKey="id"
+                        pagination={false}
+                        scroll={{ x: 1400 }}
+                        size="middle"
+                        rowClassName={(record, index) => {
+                          const actualIndex = index + 3;
+                          if (actualIndex < 10) return 'top-ten-row';
+                          return 'normal-row';
+                        }}
+                        style={{
+                          backgroundColor: '#fff',
+                          borderRadius: '8px',
+                          boxShadow: '0 2px 8px rgba(0, 0, 0, 0.1)'
+                        }}
+                      />
                 </div>
-                <div style={{ fontSize: '12px', color: '#666', marginBottom: 8 }}>
-                  {(() => {
-                    const conditions = [];
-                    
-                    // 城市筛选条件
-                    if (filterConditions.city) {
-                      conditions.push(`City: ${filterConditions.city}`);
-                    } else {
-                      conditions.push(`City: All Cities`);
-                    }
-                    
-                    // 区域筛选条件
-                    if (filterConditions.district && filterConditions.district.length > 0) {
-                      conditions.push(`District: ${filterConditions.district.join('、')}`);
-                    } else {
-                      conditions.push(`District: ${filterConditions.city ? `All districts in ${filterConditions.city}` : 'All Districts'}`);
-                    }
-                    
-                    // 数据源筛选条件
-                    if (filterConditions.data_sources && filterConditions.data_sources.length > 0) {
-                      const sourceLabels = filterConditions.data_sources.map(source => {
-                        const option = dataSourceOptions.find(opt => opt.value === source);
-                        return option ? option.label : source;
-                      });
-                      conditions.push(`Data Source: ${sourceLabels.join('、')}`);
-                    } else {
-                      conditions.push(`Data Source: All Sources`);
-                    }
-                    
-                    // 价格筛选条件
-                    if (filterConditions.min_price || filterConditions.max_price) {
-                      const priceRange = [];
-                      if (filterConditions.min_price) priceRange.push(`≥${filterConditions.min_price}元`);
-                      if (filterConditions.max_price) priceRange.push(`≤${filterConditions.max_price}元`);
-                      conditions.push(`Price: ${priceRange.join(' ~ ')}`);
-                    } else {
-                      conditions.push(`Price: All Prices`);
-                    }
-                    
-                    // 面积筛选条件
-                    if (filterConditions.min_area || filterConditions.max_area) {
-                      const areaRange = [];
-                      if (filterConditions.min_area) areaRange.push(`≥${filterConditions.min_area}㎡`);
-                      if (filterConditions.max_area) areaRange.push(`≤${filterConditions.max_area}㎡`);
-                      conditions.push(`Area: ${areaRange.join(' ~ ')}`);
-                    } else {
-                      conditions.push(`Area: All Areas`);
-                    }
-                    
-                    return conditions.join('，');
-                  })()}
-                </div>
+                  )}
+
+                  {/* 数据可视化图表 */}
+                  {recommendations.length > 0 && (
+                    <div style={{ marginTop: 32 }}>
+                      <div style={{ 
+                        marginBottom: 16, 
+                        padding: '12px 16px', 
+                        backgroundColor: '#f6ffed', 
+                        borderRadius: '8px',
+                        border: '1px solid #b7eb8f'
+                      }}>
+                        <h3 style={{ margin: 0, fontSize: '16px', color: '#52c41a' }}>
+                          📊 {t('recommendationPage.dataVisualization')}
+                        </h3>
+                      </div>
+                      
+                      <VisualizationCharts
+                        houses={availableHouses}
+                        selectedHouses={recommendations}
+                        loading={loading}
+                        chartType="all"
+                      />
+                    </div>
+                  )}
               </div>
+              ) : (
+                <div style={{ 
+                  textAlign: 'center', 
+                  padding: '60px 40px',
+                  backgroundColor: '#fafafa',
+                  borderRadius: '12px',
+                  border: '2px dashed #d9d9d9'
+                }}>
+                  <div style={{ fontSize: '48px', marginBottom: 16 }}>🏠</div>
+                  <div style={{ fontSize: '20px', color: '#666', marginBottom: 8 }}>
+                    {t('recommendationPage.noRecommendations')}
+                  </div>
+                  <div style={{ fontSize: '14px', color: '#999', marginBottom: 24 }}>
+                    {t('recommendationPage.noRecommendationsDesc')}
+                  </div>
+                  <Button 
+                    type="primary" 
+                    size="large"
+                    onClick={() => setActiveTab('recommendation')}
+                    icon={<SettingOutlined />}
+                    style={{ 
+                      height: '48px',
+                      padding: '0 24px',
+                      fontSize: '16px',
+                      borderRadius: '8px'
+                    }}
+                  >
+                    {t('recommendationPage.backToSettings')}
+                  </Button>
+                </div>
+              )}
+            </div>
+          </Card>
+        </TabPane>
+
+        {/* 算法比较标签页 */}
+        <TabPane 
+          tab={
+            <span>
+              <TrophyOutlined />
+              {t('recommendationPage.algorithmComparison')}
+              <Badge count={algorithmComparison ? Object.keys(algorithmComparison).length : 0} style={{ marginLeft: 8 }} />
+            </span>
+          } 
+          key="comparison"
+        >
+          <Card style={{ 
+            borderRadius: '12px',
+            boxShadow: '0 4px 12px rgba(0, 0, 0, 0.08)'
+          }}>
+            <div style={{ marginBottom: 16 }}>
+              {algorithmComparison ? (
+                <div>
+                  {/* 算法比较头部 */}
+                  <div style={{ 
+                    marginBottom: 24, 
+                    padding: '20px', 
+                    background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
+                    borderRadius: '12px',
+                    color: 'white'
+                  }}>
+                    <h2 style={{ margin: 0, fontSize: '24px', fontWeight: 'bold' }}>
+                      🔬 {t('recommendationPage.algorithmComparisonResults')}
+                    </h2>
+                    <p style={{ margin: '8px 0 0 0', fontSize: '16px', opacity: 0.9 }}>
+                      {t('recommendationPage.comparedAlgorithmsCount', { count: Object.keys(algorithmComparison).length })}
+                    </p>
+                  </div>
+
+                  {/* 算法比较表格 */}
+                  <Table
+                    dataSource={Object.entries(algorithmComparison).map(([algorithm, data]: [string, any]) => ({
+                      key: algorithm,
+                      algorithm: algorithm,
+                      algorithm_name: algorithmOptions.find(opt => opt.value === algorithm)?.label || algorithm,
+                      top_recommendation: data.recommendations?.[0]?.title || t('recommendationPage.noRecommendation'),
+                      avg_score: data.recommendations?.length > 0 
+                        ? (data.recommendations.reduce((sum: number, house: any) => sum + (house.overall_score || 0), 0) / data.recommendations.length * 100).toFixed(1)
+                        : '0.0',
+                      total_houses: data.total_houses || 0,
+                      description: algorithmOptions.find(opt => opt.value === algorithm)?.description || ''
+                    }))}
+                    columns={[
+                      {
+                        title: t('common.algorithm'),
+                        dataIndex: 'algorithm_name',
+                        key: 'algorithm',
+                        render: (text: string, record: any) => (
+                          <div>
+                            <div style={{ fontWeight: 'bold' }}>{text}</div>
+                            <div style={{ fontSize: '12px', color: '#666' }}>{record.description}</div>
+                          </div>
+                        )
+                      },
+                      {
+                        title: t('recommendationPage.bestRecommendation'),
+                        dataIndex: 'top_recommendation',
+                        key: 'top_recommendation',
+                        render: (text: string) => (
+                          <div style={{ maxWidth: '200px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                            {text}
+                          </div>
+                        )
+                      },
+                      {
+                        title: t('recommendationPage.averageScore'),
+                        dataIndex: 'avg_score',
+                        key: 'avg_score',
+                        render: (score: string) => (
+                          <div style={{ fontWeight: 'bold', color: '#1890ff' }}>
+                            {score}
+                          </div>
+                        )
+                      },
+                      {
+                        title: t('recommendationPage.houseCount'),
+                        dataIndex: 'total_houses',
+                        key: 'total_houses',
+                        render: (count: number) => (
+                          <Badge count={count} style={{ backgroundColor: '#52c41a' }} />
+                        )
+                      }
+                    ]}
+                    pagination={false}
+                    size="middle"
+                  />
+                </div>
+              ) : (
+                <div style={{ 
+                  textAlign: 'center', 
+                  padding: '60px 40px',
+                  backgroundColor: '#fafafa',
+                  borderRadius: '12px',
+                  border: '2px dashed #d9d9d9'
+                }}>
+                  <div style={{ fontSize: '48px', marginBottom: 16 }}>🔬</div>
+                  <div style={{ fontSize: '20px', color: '#666', marginBottom: 8 }}>
+                    {t('recommendationPage.noAlgorithmComparisonResults')}
+                  </div>
+                  <div style={{ fontSize: '14px', color: '#999', marginBottom: 24 }}>
+                    {t('recommendationPage.pleaseSelectHousesAndClickAlgorithmComparison')}
+                  </div>
+                  <Button 
+                    type="primary" 
+                    size="large"
+                    onClick={() => setActiveTab('recommendation')}
+                    icon={<SettingOutlined />}
+                    style={{ 
+                      height: '48px',
+                      padding: '0 24px',
+                      fontSize: '16px',
+                      borderRadius: '8px'
+                    }}
+                  >
+                    {t('recommendationPage.backToSettings')}
+                  </Button>
+                </div>
+              )}
             </div>
           </Card>
         </TabPane>

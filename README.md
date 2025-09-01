@@ -1,149 +1,330 @@
-# 基于多准则决策的智能租房推荐系统
+# Intelligent Rental Recommendation System
 
-## 项目简介
+[![Python](https://img.shields.io/badge/Python-3.8+-blue.svg)](https://www.python.org/)
+[![React](https://img.shields.io/badge/React-18.0+-blue.svg)](https://reactjs.org/)
+[![TypeScript](https://img.shields.io/badge/TypeScript-4.9+-blue.svg)](https://www.typescriptlang.org/)
+[![Flask](https://img.shields.io/badge/Flask-2.3+-green.svg)](https://flask.palletsprojects.com/)
+[![License](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
-本系统是一个基于多准则决策（MCDM）算法的智能租房推荐系统，能够帮助用户在多个冲突目标之间进行权衡和决策，通过综合评估房源的多项属性，提供个性化、合理的推荐。
+## 📖 Overview
 
-## 系统架构
+The Intelligent Rental Recommendation System is a comprehensive platform that leverages Multi-Criteria Decision Making (MCDM) algorithms to help users find the most suitable rental properties. The system integrates data from multiple sources, applies advanced algorithms, and provides intuitive visualizations to support informed decision-making.
 
+## ✨ Key Features
+
+### 🎯 Multi-Criteria Decision Making
+- **TOPSIS Algorithm**: Technique for Order Preference by Similarity to an Ideal Solution
+- **AHP Algorithm**: Analytic Hierarchy Process for weight determination
+- **ELECTRE Algorithm**: Elimination and Choice Translating Reality
+- **Pareto Analysis**: Multi-objective optimization with non-dominated solutions
+
+### 🏠 Smart Property Recommendations
+- Personalized recommendations based on user preferences
+- Dynamic weight allocation for different criteria
+- Real-time scoring and ranking of properties
+- Algorithm comparison and analysis
+
+### 📊 Advanced Data Visualization
+- **Radar Charts**: Multi-dimensional property score comparison
+- **Parallel Coordinates**: Multi-criteria data relationships
+- **Heatmaps**: Regional price distribution analysis
+- **Bar/Pie Charts**: Statistical data representation
+- **Scatter Plots**: Price-area correlation analysis
+- **Box Plots**: Statistical distribution visualization
+
+### 🗺️ Interactive Maps
+- City-based property distribution maps
+- Interactive markers with detailed property information
+- Administrative boundary visualization
+- Cross-navigation between list and map views
+
+### 🔄 Real-time Data Management
+- Multi-source data crawling (Beike, Lianjia, etc.)
+- Automatic data deduplication and cleaning
+- Real-time data updates and synchronization
+- Data quality assessment and scoring
+
+### 🌐 Internationalization
+- Complete Chinese and English language support
+- Dynamic language switching
+- Localized content and interfaces
+
+## 🏗️ System Architecture
+
+### Frontend (React + TypeScript)
 ```
-+--------------------------------------------+
-|               用户界面层（UI）               |
-+--------------------------------------------+
-|  用户偏好输入      推荐房源展示           |
-|  （权重设置、筛选）  （表格、图形、地图展示） |
-|  多准则比较可视化  ------------------------|
-+--------------------------------------------+
-
-               ↓
-+--------------------------------------------+
-|              应用服务层（逻辑层）           |
-+--------------------------------------------+
-|  多准则决策模块     Pareto前沿提取模块      |
-|  (TOPSIS, AHP等)    （筛选代表性房源）      |
-|  可视化控制模块     数据服务接口           |
-+--------------------------------------------+
-
-               ↓
-+--------------------------------------------+
-|             数据处理层（数据库）           |
-+--------------------------------------------+
-|  数据清洗与标准化  特征提取  存储模块      |
-+--------------------------------------------+
-
-               ↓
-+--------------------------------------------+
-|             数据采集层（爬虫）             |
-+--------------------------------------------+
-|  爬虫模块（链家、安居客等）                |
-+--------------------------------------------+
-```
-
-## 主要功能
-
-1. **数据采集模块**：爬取链家、安居客等平台的房源数据
-2. **多准则决策模块**：实现TOPSIS、AHP、ELECTRE等算法
-3. **Pareto前沿解提取**：筛选非支配解，提供代表性推荐
-4. **可视化展示**：雷达图、平行坐标图、热力图等
-5. **用户偏好建模**：支持权重设置和动态调整
-6. **地图展示**：房源地理分布可视化
-
-## 技术栈
-
-- **后端**：Python (Flask/FastAPI)
-- **前端**：React + TypeScript
-- **数据库**：MySQL + MongoDB
-- **算法**：TOPSIS, AHP, ELECTRE, Pareto分析
-- **可视化**：Plotly.js, D3.js, ECharts
-- **爬虫**：BeautifulSoup, Requests, Selenium
-
-## 项目结构
-
-```
-project/
-├── backend/                 # 后端服务
-│   ├── app/                # 主应用
-│   ├── algorithms/         # MCDM算法实现
-│   ├── models/             # 数据模型
-│   ├── services/           # 业务逻辑
-│   └── utils/              # 工具函数
-├── frontend/               # 前端应用
-│   ├── src/                # 源代码
-│   ├── components/         # React组件
-│   └── pages/              # 页面组件
-├── database/               # 数据库相关
-├── crawlers/               # 爬虫模块
-├── docs/                   # 文档
-└── tests/                  # 测试文件
+frontend/
+├── src/
+│   ├── components/          # Reusable UI components
+│   ├── pages/              # Main application pages
+│   ├── services/           # API service layer
+│   ├── utils/              # Utility functions
+│   ├── i18n/               # Internationalization
+│   └── types/              # TypeScript type definitions
+├── public/                 # Static assets
+└── package.json           # Dependencies and scripts
 ```
 
-## 快速开始
+### Backend (Python + Flask)
+```
+backend/
+├── app/
+│   ├── api/               # RESTful API endpoints
+│   ├── models/            # Data models
+│   └── services/          # Business logic services
+├── algorithms/            # MCDM algorithm implementations
+├── crawlers/              # Data collection modules
+├── utils/                 # Utility functions
+└── requirements.txt       # Python dependencies
+```
 
-### 环境要求
-- Python 3.8+
-- Node.js 16+
-- MySQL 8.0+
-- MongoDB 4.4+
+## 🚀 Quick Start
 
-### 安装步骤
+### Prerequisites
+- **Node.js** (v16 or higher)
+- **Python** (3.8 or higher)
+- **npm** or **yarn**
+- **pip**
 
-1. 克隆项目
+### Installation
+
+1. **Clone the repository**
+   ```bash
+   git clone https://github.com/shb3174981178/cs-project.git
+   cd intelligent-rental-recommendation
+   ```
+
+2. **Backend Setup**
+   ```bash
+   cd backend
+   pip install -r requirements.txt
+   python app.py
+   ```
+
+3. **Frontend Setup**
+   ```bash
+   cd frontend
+   npm install
+   npm start
+   ```
+
+4. **Access the Application**
+   - Frontend: http://localhost:3000
+   - Backend API: http://localhost:5000
+   - API Documentation: http://localhost:5000/api/docs
+
+## 📋 Core Functionality
+
+### 1. Property Recommendation Engine
+The system uses sophisticated MCDM algorithms to evaluate and rank rental properties based on multiple criteria:
+
+- **Price Analysis**: Cost-effectiveness evaluation
+- **Location Assessment**: Transportation and accessibility scoring
+- **Property Features**: Size, layout, and amenities analysis
+- **Environmental Factors**: Surrounding facilities and quality of life
+- **User Preferences**: Personalized weight allocation
+
+### 2. Data Processing Pipeline
+```
+Data Collection → Cleaning → Feature Engineering → Algorithm Processing → Recommendation Generation
+```
+
+- **Multi-source Data Integration**: Combines data from various rental platforms
+- **Intelligent Deduplication**: Identifies and merges duplicate listings
+- **Quality Assessment**: Evaluates data completeness and reliability
+- **Feature Extraction**: Calculates derived metrics and scores
+
+### 3. Interactive User Interface
+- **Responsive Design**: Works seamlessly across devices
+- **Real-time Updates**: Dynamic data refresh and synchronization
+- **Intuitive Navigation**: Easy-to-use interface with clear workflows
+- **Advanced Filtering**: Multi-dimensional search and filtering capabilities
+
+## 🛠️ Technology Stack
+
+### Frontend Technologies
+- **React 18**: Modern UI framework with hooks and functional components
+- **TypeScript**: Type-safe JavaScript development
+- **Ant Design**: Professional UI component library
+- **React Router**: Client-side routing and navigation
+- **Axios**: HTTP client for API communication
+- **ECharts**: Data visualization library
+- **React Leaflet**: Interactive maps integration
+- **i18next**: Internationalization framework
+
+### Backend Technologies
+- **Flask**: Lightweight web framework
+- **SQLAlchemy**: Database ORM and management
+- **NumPy**: Numerical computing and array operations
+- **Pandas**: Data manipulation and analysis
+- **Scikit-learn**: Machine learning utilities
+- **Requests**: HTTP library for web scraping
+- **Beautiful Soup**: HTML parsing for data extraction
+
+### Database & Storage
+- **SQLite**: Lightweight database for development
+- **PostgreSQL**: Production-ready database (optional)
+- **Redis**: Caching and session management (optional)
+
+## 📊 Data Sources
+
+The system integrates data from multiple rental platforms:
+
+- **Beike (贝壳找房)**: Comprehensive property listings
+- **Lianjia (链家)**: Professional real estate platform
+- **Mock Data**: Simulated data for testing and development
+- **User Input**: Manual property additions and preferences
+
+## 🎨 User Interface Features
+
+### Dashboard
+- Real-time statistics and system overview
+- Quick access to key features
+- Algorithm performance metrics
+
+### Property Search & Filtering
+- Multi-criteria search functionality
+- Advanced filtering options
+- Real-time result updates
+
+### Recommendation Results
+- Algorithm comparison views
+- Detailed property information
+- Interactive score breakdowns
+
+### Data Visualization
+- Multiple chart types for different analyses
+- Interactive data exploration
+- Export capabilities for reports
+
+## 🔧 Configuration
+
+### Environment Variables
 ```bash
-git clone <repository-url>
-cd project
+# Backend Configuration
+FLASK_ENV=development
+DATABASE_URL=sqlite:///app.db
+SECRET_KEY=your-secret-key
+
+# Frontend Configuration
+REACT_APP_API_BASE_URL=http://localhost:5000
+REACT_APP_DEFAULT_LANGUAGE=en-US
 ```
 
-2. 安装后端依赖
-```bash
-cd backend
-pip install -r requirements.txt
+### Algorithm Parameters
+```python
+# TOPSIS Configuration
+TOPSIS_WEIGHTS = {
+    'price': 0.25,
+    'area': 0.25,
+    'location': 0.20,
+    'transportation': 0.20,
+    'facilities': 0.10
+}
+
+# AHP Configuration
+AHP_CRITERIA = ['price', 'area', 'location', 'transportation', 'facilities']
+AHP_CONSISTENCY_RATIO_THRESHOLD = 0.1
 ```
 
-3. 安装前端依赖
+## 📈 Performance Optimization
+
+### Frontend Optimizations
+- **Code Splitting**: Lazy loading of components
+- **Memoization**: React.memo and useMemo for performance
+- **Virtual Scrolling**: Efficient rendering of large lists
+- **Image Optimization**: Compressed and optimized assets
+
+### Backend Optimizations
+- **Database Indexing**: Optimized query performance
+- **Caching**: Redis-based response caching
+- **Async Processing**: Background task processing
+- **Connection Pooling**: Efficient database connections
+
+## 🧪 Testing
+
+### Frontend Testing
 ```bash
 cd frontend
-npm install
+npm test                    # Run unit tests
+npm run test:coverage      # Generate coverage report
+npm run test:e2e          # Run end-to-end tests
 ```
 
-4. 配置数据库
+### Backend Testing
 ```bash
-# 创建数据库和用户
-# 配置环境变量
-```
-
-5. 启动服务
-```bash
-# 启动后端
 cd backend
-python app.py
-
-# 启动前端
-cd frontend
-npm start
+python -m pytest tests/    # Run unit tests
+python -m pytest --cov     # Generate coverage report
 ```
 
-## 使用说明
+## 📚 API Documentation
 
-1. 访问系统首页，设置个人偏好权重
-2. 系统自动爬取最新房源数据
-3. 应用MCDM算法进行综合评估
-4. 展示推荐结果和可视化图表
-5. 支持动态调整偏好，实时更新推荐
+### Core Endpoints
 
-## 开发计划
+#### Property Management
+- `GET /api/houses` - Retrieve property listings
+- `POST /api/houses` - Create new property
+- `PUT /api/houses/{id}` - Update property
+- `DELETE /api/houses/{id}` - Delete property
 
-- 第1-2周：需求分析与系统设计
-- 第3-4周：数据采集模块开发
-- 第5-6周：数据处理与特征工程
-- 第7-8周：MCDM算法实现
-- 第9-10周：前端界面开发
-- 第11-12周：系统集成测试
-- 第13-14周：文档编写与答辩准备
+#### Recommendations
+- `POST /api/recommendations` - Generate recommendations
+- `GET /api/algorithms` - List available algorithms
+- `POST /api/algorithm-comparison` - Compare algorithms
 
-## 贡献指南
+#### Data Analysis
+- `GET /api/statistics` - Get system statistics
+- `GET /api/analysis` - Generate data analysis
 
-欢迎提交Issue和Pull Request来改进项目。
+#### Crawler Management
+- `GET /api/crawler/status` - Get crawler status
+- `POST /api/crawler/start` - Start crawler
+- `GET /api/crawler/results` - Get crawler results
 
-## 许可证
+## 🤝 Contributing
 
-MIT License
+We welcome contributions! Please follow these steps:
+
+1. **Fork the repository**
+2. **Create a feature branch**: `git checkout -b feature/amazing-feature`
+3. **Commit your changes**: `git commit -m 'Add amazing feature'`
+4. **Push to the branch**: `git push origin feature/amazing-feature`
+5. **Open a Pull Request**
+
+### Development Guidelines
+- Follow the existing code style and conventions
+- Add appropriate tests for new features
+- Update documentation for API changes
+- Ensure all tests pass before submitting
+
+## 📄 License
+
+This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
+
+## 🙏 Acknowledgments
+
+- **Academic Research**: Based on Multi-Criteria Decision Making theories
+- **Open Source Community**: Built with amazing open-source libraries
+- **Data Sources**: Beike and Lianjia for property data
+- **Contributors**: All developers who contributed to this project
+
+## 📞 Contact
+
+- **Project Maintainer**: [Your Name]
+- **Email**: your.email@example.com
+- **GitHub**: [shb3174981178](https://github.com/shb3174981178)
+- **Project Link**: https://github.com/shb3174981178/cs-project.git
+
+## 🔮 Future Enhancements
+
+- **Machine Learning Integration**: Advanced ML models for better predictions
+- **Mobile Application**: Native mobile apps for iOS and Android
+- **Blockchain Integration**: Decentralized property verification
+- **AI Chatbot**: Intelligent property search assistant
+- **Social Features**: User reviews and community recommendations
+- **Advanced Analytics**: Predictive market analysis and trends
+
+---
+
+**Note**: This is a research project demonstrating the application of MCDM algorithms in real estate recommendation systems. The system is designed for educational and research purposes.

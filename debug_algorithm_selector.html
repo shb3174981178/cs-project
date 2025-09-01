@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>算法选择器调试</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 800px;
+            margin: 0 auto;
+            padding: 20px;
+            background-color: #f5f5f5;
+        }
+        .container {
+            background: white;
+            padding: 30px;
+            border-radius: 12px;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+        }
+        .header {
+            text-align: center;
+            margin-bottom: 30px;
+            color: #1890ff;
+        }
+        .test-section {
+            margin-bottom: 30px;
+            padding: 20px;
+            border: 1px solid #e8e8e8;
+            border-radius: 8px;
+        }
+        .test-section h3 {
+            color: #262626;
+            margin-bottom: 15px;
+        }
+        .algorithm-selector {
+            margin-bottom: 20px;
+        }
+        .algorithm-selector label {
+            display: block;
+            margin-bottom: 8px;
+            font-weight: bold;
+        }
+        .algorithm-selector select {
+            width: 100%;
+            padding: 10px;
+            border: 1px solid #d9d9d9;
+            border-radius: 6px;
+            font-size: 14px;
+        }
+        .debug-info {
+            background: #f0f9ff;
+            border: 1px solid #91d5ff;
+            border-radius: 6px;
+            padding: 15px;
+            margin: 15px 0;
+            font-family: monospace;
+            font-size: 12px;
+        }
+        .result {
+            margin-top: 15px;
+            padding: 15px;
+            background: #f6ffed;
+            border: 1px solid #b7eb8f;
+            border-radius: 6px;
+            white-space: pre-wrap;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🔧 算法选择器调试页面</h1>
+            <p>测试算法选择器的显示和功能</p>
+        </div>
+
+        <div class="test-section">
+            <h3>📋 算法选择测试</h3>
+            <div class="algorithm-selector">
+                <label for="algorithmSelect">选择算法：</label>
+                <select id="algorithmSelect" onchange="onAlgorithmChange()">
+                    <option value="">请选择算法</option>
+                    <option value="TOPSIS">TOPSIS算法 - 逼近理想解排序法</option>
+                    <option value="AHP">AHP算法 - 层次分析法</option>
+                    <option value="ELECTRE">ELECTRE算法 - 消除和选择转换算法</option>
+                    <option value="PARETO">Pareto算法 - 帕累托最优解算法</option>
+                </select>
+            </div>
+            <div id="algorithmInfo" class="result" style="display: none;"></div>
+        </div>
+
+        <div class="debug-info">
+            <strong>调试信息:</strong><br>
+            - 当前页面: 算法选择器调试页面<br>
+            - 算法选项数量: 4个<br>
+            - 算法类型: TOPSIS, AHP, ELECTRE, PARETO<br>
+            - 测试目的: 验证下拉选择器是否正常显示所有选项
+        </div>
+
+        <div class="test-section">
+            <h3>🔗 前端页面测试</h3>
+            <p>点击下面的链接访问完整的前端推荐页面，测试算法切换功能：</p>
+            <a href="http://localhost:3000" target="_blank" style="
+                background: #1890ff;
+                color: white;
+                padding: 10px 20px;
+                border-radius: 6px;
+                text-decoration: none;
+                display: inline-block;
+            ">
+                打开推荐页面
+            </a>
+        </div>
+
+        <div class="test-section">
+            <h3>📊 测试结果</h3>
+            <div id="testResults"></div>
+        </div>
+    </div>
+
+    <script>
+        let currentAlgorithm = '';
+
+        function onAlgorithmChange() {
+            const select = document.getElementById('algorithmSelect');
+            currentAlgorithm = select.value;
+            
+            const infoDiv = document.getElementById('algorithmInfo');
+            if (currentAlgorithm) {
+                const algorithmNames = {
+                    'TOPSIS': 'TOPSIS算法 - 逼近理想解排序法',
+                    'AHP': 'AHP算法 - 层次分析法',
+                    'ELECTRE': 'ELECTRE算法 - 消除和选择转换算法',
+                    'PARETO': 'Pareto算法 - 帕累托最优解算法'
+                };
+                
+                infoDiv.textContent = `当前选择: ${algorithmNames[currentAlgorithm]}`;
+                infoDiv.style.display = 'block';
+                
+                addTestResult(`✅ 算法切换成功: ${algorithmNames[currentAlgorithm]}`);
+            } else {
+                infoDiv.style.display = 'none';
+            }
+        }
+
+        function addTestResult(message) {
+            const resultsDiv = document.getElementById('testResults');
+            const timestamp = new Date().toLocaleTimeString();
+            const resultItem = document.createElement('div');
+            resultItem.style.padding = '8px';
+            resultItem.style.margin = '4px 0';
+            resultItem.style.borderRadius = '4px';
+            resultItem.style.fontSize = '14px';
+            
+            if (message.includes('✅')) {
+                resultItem.style.backgroundColor = '#f6ffed';
+                resultItem.style.border = '1px solid #b7eb8f';
+                resultItem.style.color = '#52c41a';
+            } else if (message.includes('❌')) {
+                resultItem.style.backgroundColor = '#fff2f0';
+                resultItem.style.border = '1px solid #ffccc7';
+                resultItem.style.color = '#ff4d4f';
+            }
+            
+            resultItem.textContent = `[${timestamp}] ${message}`;
+            resultsDiv.appendChild(resultItem);
+        }
+
+        // 页面加载时初始化
+        window.onload = function() {
+            addTestResult('🚀 算法选择器调试页面已加载');
+            addTestResult('📋 当前支持算法: TOPSIS, AHP, ELECTRE, PARETO');
+            addTestResult('🔍 请测试下拉选择器是否显示所有4个选项');
+        };
+    </script>
+</body>
+</html>

@@ -31,6 +31,7 @@ import {
 import { useTranslation } from 'react-i18next';
 import axios from 'axios';
 import { cities, getDistrictsByCity } from '../utils/cityDistrictMapping';
+import VisualizationCharts from '../components/VisualizationCharts';
 
 const { Title, Paragraph, Text } = Typography;
 const { Option } = Select;
@@ -58,7 +59,7 @@ const AnalysisPage: React.FC = () => {
   const [selectedTimeRange, setSelectedTimeRange] = useState('all');
   const [analysisScope, setAnalysisScope] = useState<'all' | 'favorites'>('all');
   
-  // 添加筛选条件状态，用于实时显示当前筛选条件
+  // Add filter condition state for real-time display of current filter conditions
   const [currentFilters, setCurrentFilters] = useState({
     city: 'all',
     district: 'all',
@@ -66,19 +67,19 @@ const AnalysisPage: React.FC = () => {
     scope: 'all' as 'all' | 'favorites'
   });
 
-  // 获取当前城市对应的城区列表
+  // Get current city's district list
   const getCurrentDistricts = () => {
     if (selectedCity === 'all') return [];
     return getDistrictsByCity(selectedCity);
   };
 
-  // 处理城市选择变化
+  // Handle city selection change
   const handleCityChange = (city: string) => {
     setSelectedCity(city);
-    setSelectedDistrict('all'); // 重置城区选择
-    // 清空旧的统计数据，避免显示过时数据
+    setSelectedDistrict('all'); // Reset district selection
+    // Clear old statistics to avoid displaying outdated data
     setStatistics(null);
-    // 立即更新筛选条件状态
+    // Immediately update filter condition state
     setCurrentFilters(prev => ({
       ...prev,
       city,
@@ -86,36 +87,36 @@ const AnalysisPage: React.FC = () => {
     }));
   };
 
-  // 处理区域选择变化
+  // Handle district selection change
   const handleDistrictChange = (district: string) => {
     setSelectedDistrict(district);
-    // 清空旧的统计数据，避免显示过时数据
+    // Clear old statistics to avoid displaying outdated data
     setStatistics(null);
-    // 立即更新筛选条件状态
+    // Immediately update filter condition state
     setCurrentFilters(prev => ({
       ...prev,
       district
     }));
   };
 
-  // 处理时间范围选择变化
+  // Handle time range selection change
   const handleTimeRangeChange = (timeRange: string) => {
     setSelectedTimeRange(timeRange);
-    // 清空旧的统计数据，避免显示过时数据
+    // Clear old statistics to avoid displaying outdated data
     setStatistics(null);
-    // 立即更新筛选条件状态
+    // Immediately update filter condition state
     setCurrentFilters(prev => ({
       ...prev,
       timeRange
     }));
   };
 
-  // 处理分析范围变化
+  // Handle analysis scope change
   const handleAnalysisScopeChange = (scope: 'all' | 'favorites') => {
     setAnalysisScope(scope);
-    // 清空旧的统计数据，避免显示过时数据
+    // Clear old statistics to avoid displaying outdated data
     setStatistics(null);
-    // 立即更新筛选条件状态
+    // Immediately update filter condition state
     setCurrentFilters(prev => ({
       ...prev,
       scope
@@ -136,23 +137,23 @@ const AnalysisPage: React.FC = () => {
       let url = '/api/statistics';
       const params = new URLSearchParams();
       
-      // 添加分析范围参数
+      // Add analysis scope parameter
       if (analysisScope === 'favorites') {
         url = '/api/favorites/statistics';
       }
       
-      // 添加筛选参数 - 如果没有选择则默认选择所有条件
-      // 城市筛选：如果选择了特定城市，则只筛选该城市；否则包含所有城市
+      // Add filter parameters - if not selected, default to all conditions
+      // City filter: if specific city is selected, filter only that city; otherwise include all cities
       if (selectedCity !== 'all') {
         params.append('city', selectedCity);
       }
       
-      // 区域筛选：如果选择了特定区域，则只筛选该区域；否则包含该城市下的所有区域
+      // District filter: if specific district is selected, filter only that district; otherwise include all districts under the city
       if (selectedDistrict !== 'all') {
         params.append('district', selectedDistrict);
       }
       
-      // 时间范围筛选：如果选择了特定时间范围，则只筛选该范围；否则包含所有时间
+      // Time range filter: if specific time range is selected, filter only that range; otherwise include all time
       if (selectedTimeRange !== 'all') {
         params.append('time_range', selectedTimeRange);
       }
@@ -160,12 +161,12 @@ const AnalysisPage: React.FC = () => {
       const queryString = params.toString();
       const fullUrl = queryString ? `${url}?${queryString}` : url;
       
-      console.log('获取统计数据:', fullUrl);
-      console.log('筛选逻辑:', {
-        city: selectedCity === 'all' ? '所有城市' : selectedCity,
-        district: selectedDistrict === 'all' ? '所有区域' : selectedDistrict,
-        timeRange: selectedTimeRange === 'all' ? '所有时间' : selectedTimeRange,
-        scope: analysisScope === 'all' ? '全部房源' : '收藏房源'
+      console.log('Fetching statistics:', fullUrl);
+      console.log('Filter logic:', {
+        city: selectedCity === 'all' ? 'All Cities' : selectedCity,
+        district: selectedDistrict === 'all' ? 'All Districts' : selectedDistrict,
+        timeRange: selectedTimeRange === 'all' ? 'All Time' : selectedTimeRange,
+        scope: analysisScope === 'all' ? 'All Houses' : 'Favorite Houses'
       });
       
       const response = await axios.get(fullUrl);
@@ -173,7 +174,7 @@ const AnalysisPage: React.FC = () => {
       if (response.data.success) {
         const data = response.data.data;
         
-        // 数据验证和清理
+        // Data validation and cleanup
         const validatedData = {
           total_houses: data.total_houses || 0,
           district_stats: data.district_stats || [],
@@ -189,27 +190,27 @@ const AnalysisPage: React.FC = () => {
         };
         
         setStatistics(validatedData);
-        message.success(`${analysisScope === 'favorites' ? '收藏房源' : '全部房源'}统计数据获取成功`);
+        message.success(`${analysisScope === 'favorites' ? t('analysisPage.favoriteHouses') : t('analysisPage.allHouses')}${t('analysisPage.statisticsFetchedSuccessfully')}`);
       } else {
-        message.error(response.data.error || '获取统计数据失败');
+        message.error(response.data.error || t('analysisPage.fetchStatisticsFailed'));
         setStatistics(null);
       }
     } catch (error: any) {
-      console.error('获取统计数据失败:', error);
+      console.error('Failed to fetch statistics:', error);
       
       if (error.response) {
-        // 服务器响应了错误状态码
+        // Server responded with error status code
         if (error.response.status === 404) {
-          message.error('统计数据不存在，请检查筛选条件');
+          message.error(t('analysisPage.statisticsNotFound'));
         } else {
-          message.error(`获取统计数据失败: ${error.response.status} - ${error.response.data?.error || error.response.statusText}`);
+          message.error(`${t('analysisPage.fetchStatisticsFailed')}: ${error.response.status} - ${error.response.data?.error || error.response.statusText}`);
         }
       } else if (error.request) {
-        // 请求已发出但没有收到响应
-        message.error('获取统计数据无响应，请检查网络连接');
+        // Request was sent but no response received
+        message.error(t('analysisPage.noResponseCheckNetwork'));
       } else {
-        // 其他错误
-        message.error(`获取统计数据失败: ${error.message}`);
+        // Other errors
+        message.error(`${t('analysisPage.fetchStatisticsFailed')}: ${error.message}`);
       }
       
       setStatistics(null);
@@ -222,7 +223,7 @@ const AnalysisPage: React.FC = () => {
     fetchStatistics();
   }, [analysisScope, selectedCity, selectedDistrict, selectedTimeRange]);
 
-  // 价格分布图表
+  // Price Distribution Chart
   const renderPriceDistribution = () => {
     if (!statistics?.price_stats) return <Empty description={t('analysisPage.noPriceData')} />;
 
@@ -251,7 +252,7 @@ const AnalysisPage: React.FC = () => {
     );
   };
 
-  // 面积分布图表
+  // Area Distribution Chart
   const renderAreaDistribution = () => {
     if (!statistics?.area_stats) return <Empty description={t('analysisPage.noAreaData')} />;
 
@@ -280,7 +281,7 @@ const AnalysisPage: React.FC = () => {
     );
   };
 
-  // 区域分布表格
+  // District Distribution Table
   const districtColumns = [
     {
       title: t('analysisPage.district'),
@@ -312,7 +313,7 @@ const AnalysisPage: React.FC = () => {
     },
   ];
 
-  // 数据来源表格
+  // Data Source Table
   const sourceColumns = [
     {
       title: t('analysisPage.dataSource'),
@@ -358,13 +359,13 @@ const AnalysisPage: React.FC = () => {
     },
   ];
 
-  // 市场洞察
+  // Market Insights
   const getMarketInsights = () => {
     if (!statistics) return [];
 
     const insights = [];
 
-    // 价格洞察
+    // Price Insights
     if (statistics.average_price && statistics.average_price > 0) {
       insights.push({
         type: 'price',
@@ -375,7 +376,7 @@ const AnalysisPage: React.FC = () => {
       });
     }
 
-    // 区域洞察
+    // District Insights
     if (statistics.district_stats?.length > 0) {
       const topDistrict = statistics.district_stats[0];
       insights.push({
@@ -387,7 +388,7 @@ const AnalysisPage: React.FC = () => {
       });
     }
 
-    // 面积洞察
+    // Area Insights
     if (statistics.average_area && statistics.average_area > 0) {
       insights.push({
         type: 'area',
@@ -487,7 +488,7 @@ const AnalysisPage: React.FC = () => {
            </Col>
          </Row>
         
-        {/* 当前筛选条件显示 */}
+        {/* Current Filter Conditions Display */}
         <Row style={{ marginTop: '16px' }}>
           <Col span={24}>
             <Alert
@@ -520,7 +521,7 @@ const AnalysisPage: React.FC = () => {
           <Col xs={24} sm={12} lg={6}>
             <Card>
               <Statistic
-                title="总房源数"
+                title={t('analysisPage.totalHouses')}
                 value={statistics.total_houses || 0}
                 prefix={<HomeOutlined />}
                 suffix={t('analysisPage.sets')}
@@ -531,10 +532,10 @@ const AnalysisPage: React.FC = () => {
           <Col xs={24} sm={12} lg={6}>
             <Card>
               <Statistic
-                title="平均价格"
+                title={t('analysisPage.averagePrice')}
                 value={(statistics?.average_price || 0).toFixed(2)}
                 prefix={<DollarOutlined />}
-                suffix="元/月"
+                suffix={t('analysisPage.yuanPerMonth')}
                 valueStyle={{ color: '#f50' }}
               />
             </Card>
@@ -542,7 +543,7 @@ const AnalysisPage: React.FC = () => {
           <Col xs={24} sm={12} lg={6}>
             <Card>
               <Statistic
-                title="平均面积"
+                title={t('analysisPage.averageArea')}
                 value={(statistics?.average_area || 0).toFixed(2)}
                 suffix="㎡"
                 valueStyle={{ color: '#1890ff' }}
@@ -562,7 +563,7 @@ const AnalysisPage: React.FC = () => {
         </Row>
       )}
 
-      {/* 数据为空时的提示 */}
+      {/* Data Empty Tips */}
       {!loading && !statistics && (
         <Card style={{ marginBottom: 24 }}>
           <Empty
@@ -586,16 +587,16 @@ const AnalysisPage: React.FC = () => {
         </Card>
       )}
 
-      {/* 主要分析区域 */}
+      {/* Main Analysis Area */}
       <Spin spinning={loading}>
-        {/* 筛选结果提示 */}
+        {/* Filter Result Tips */}
         {statistics && (
           <Row style={{ marginBottom: '16px' }}>
             <Col span={24}>
               <Alert
                 message={
                   <div>
-                    <Text strong>📊 筛选结果统计</Text>
+                    <Text strong>📊 {t('analysisPage.filterResultStatistics')}</Text>
                     <br />
                     <Text type="secondary">
                       {t('analysisPage.basedOnCurrentFilter')} <Text strong style={{ color: '#1890ff' }}>{statistics.total_houses}</Text> {t('analysisPage.setsOfHouses')}
@@ -624,7 +625,7 @@ const AnalysisPage: React.FC = () => {
               title={
                 <Space>
                   <DollarOutlined style={{ color: '#f50' }} />
-                  价格分布分析
+                  {t('analysisPage.priceDistributionAnalysis')}
                   {currentFilters.city !== 'all' && (
                     <Tag color="blue">{currentFilters.city}</Tag>
                   )}
@@ -634,7 +635,7 @@ const AnalysisPage: React.FC = () => {
                 </Space>
               }
               extra={
-                <Tooltip title="显示不同价格区间的房源数量分布">
+                <Tooltip title={t('analysisPage.priceDistributionTooltip')}>
                   <InfoCircleOutlined />
                 </Tooltip>
               }
@@ -649,7 +650,7 @@ const AnalysisPage: React.FC = () => {
               title={
                 <Space>
                   <AreaChartOutlined style={{ color: '#52c41a' }} />
-                  面积分布分析
+                  {t('analysisPage.areaDistributionAnalysis')}
                   {currentFilters.city !== 'all' && (
                     <Tag color="blue">{currentFilters.city}</Tag>
                   )}
@@ -659,7 +660,7 @@ const AnalysisPage: React.FC = () => {
                 </Space>
               }
               extra={
-                <Tooltip title="显示不同面积区间的房源数量分布">
+                <Tooltip title={t('analysisPage.areaDistributionTooltip')}>
                   <InfoCircleOutlined />
                 </Tooltip>
               }
@@ -668,7 +669,7 @@ const AnalysisPage: React.FC = () => {
             </Card>
           </Col>
 
-          {/* 区域分布 */}
+          {/* District Distribution */}
           <Col xs={24} lg={12}>
             <Card 
               title={
@@ -691,7 +692,7 @@ const AnalysisPage: React.FC = () => {
             </Card>
           </Col>
 
-          {/* 数据来源 */}
+          {/* Data Source */}
           <Col xs={24} lg={12}>
             <Card 
               title={
@@ -718,7 +719,7 @@ const AnalysisPage: React.FC = () => {
           </Col>
         </Row>
 
-        {/* 市场洞察 */}
+        {/* Market Insights */}
         <Card 
           title={
                             <Space>
@@ -747,14 +748,34 @@ const AnalysisPage: React.FC = () => {
           </Row>
         </Card>
 
-        {/* 数据说明 */}
+        {/* Data Description */}
         <Alert
-          message="数据说明"
-          description="本页面展示的统计数据基于当前系统中的房源数据，数据来源于多个渠道，包括贝壳找房、链家等平台以及模拟数据。统计数据会定期更新，以反映最新的市场情况。"
+          message={t('analysisPage.dataDescription')}
+          description={t('analysisPage.dataDescriptionContent')}
           type="info"
           showIcon
           style={{ marginTop: '24px' }}
         />
+
+        {/* Data Visualization Charts */}
+        {statistics && (
+          <Card 
+            title={
+              <Space>
+                <BarChartOutlined style={{ color: '#1890ff' }} />
+                {t('analysisPage.dataVisualization')}
+              </Space>
+            }
+            style={{ marginTop: '24px' }}
+          >
+            <VisualizationCharts
+              houses={[]} // 这里需要从API获取房源数据
+              selectedHouses={[]}
+              loading={loading}
+              chartType="all"
+            />
+          </Card>
+        )}
       </Spin>
     </div>
   );

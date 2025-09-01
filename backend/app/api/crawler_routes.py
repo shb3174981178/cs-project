@@ -62,6 +62,40 @@ def start_crawler():
             result = crawler_manager.run_manual_crawl(crawler_name, city, max_pages)
         
         if result.get('success'):
+            # 如果是模拟爬虫，返回生成的房源数据
+            if crawler_name == 'mock':
+                # 获取最新生成的房源数据
+                from models.house import House
+                from datetime import datetime, timedelta
+                
+                # 获取最近5分钟内生成的房源
+                recent_houses = House.query.filter(
+                    House.source == 'mock',
+                    House.created_at >= datetime.now() - timedelta(minutes=5)
+                ).order_by(House.created_at.desc()).limit(20).all()
+                
+                houses_data = []
+                for house in recent_houses:
+                    houses_data.append({
+                        'id': house.id,
+                        'title': house.title,
+                        'price': house.price,
+                        'area': house.area,
+                        'rooms': house.rooms,
+                        'city': house.city,
+                        'district': house.district,
+                        'address': house.address,
+                        'latitude': house.latitude,
+                        'longitude': house.longitude,
+                        'building_type': house.building_type,
+                        'orientation': house.orientation,
+                        'decoration': house.decoration,
+                        'source': house.source,
+                        'created_at': house.created_at.isoformat() if house.created_at else None
+                    })
+                
+                result['houses'] = houses_data
+            
             return jsonify({
                 'success': True,
                 'data': result,
